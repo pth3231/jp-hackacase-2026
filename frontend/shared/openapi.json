@@ -15,6 +15,80 @@
         "title": "ActiveIn",
         "type": "object"
       },
+      "AdminLegOut": {
+        "properties": {
+          "arrives_at": {
+            "format": "date-time",
+            "title": "Arrives At",
+            "type": "string"
+          },
+          "capacity": {
+            "items": {
+              "$ref": "#/components/schemas/ZoneCapacity"
+            },
+            "title": "Capacity",
+            "type": "array"
+          },
+          "departs_at": {
+            "format": "date-time",
+            "title": "Departs At",
+            "type": "string"
+          },
+          "direction": {
+            "$ref": "#/components/schemas/Direction"
+          },
+          "disrupted": {
+            "title": "Disrupted",
+            "type": "boolean"
+          },
+          "empty_km": {
+            "title": "Empty Km",
+            "type": "number"
+          },
+          "fill_rate": {
+            "title": "Fill Rate",
+            "type": "number"
+          },
+          "from_hub": {
+            "title": "From Hub",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "to_hub": {
+            "title": "To Hub",
+            "type": "string"
+          },
+          "trip_id": {
+            "format": "uuid",
+            "title": "Trip Id",
+            "type": "string"
+          },
+          "truck_route": {
+            "title": "Truck Route",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "trip_id",
+          "truck_route",
+          "direction",
+          "from_hub",
+          "to_hub",
+          "departs_at",
+          "arrives_at",
+          "disrupted",
+          "capacity",
+          "fill_rate",
+          "empty_km"
+        ],
+        "title": "AdminLegOut",
+        "type": "object"
+      },
       "AuthMetrics": {
         "properties": {
           "active_users_7d": {
@@ -81,6 +155,111 @@
         "title": "AuthMetrics",
         "type": "object"
       },
+      "BookingIn": {
+        "additionalProperties": false,
+        "properties": {
+          "destination_hub": {
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Destination Hub",
+            "type": "string"
+          },
+          "first_mile": {
+            "discriminator": {
+              "mapping": {
+                "self_drop": "#/components/schemas/SelfDrop",
+                "van": "#/components/schemas/Van"
+              },
+              "propertyName": "mode"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SelfDrop"
+              },
+              {
+                "$ref": "#/components/schemas/Van"
+              }
+            ],
+            "title": "First Mile"
+          },
+          "goods": {
+            "$ref": "#/components/schemas/GoodsCategory"
+          },
+          "last_mile": {
+            "discriminator": {
+              "mapping": {
+                "hub_pickup": "#/components/schemas/HubPickup",
+                "van": "#/components/schemas/Van"
+              },
+              "propertyName": "mode"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/HubPickup"
+              },
+              {
+                "$ref": "#/components/schemas/Van"
+              }
+            ],
+            "title": "Last Mile"
+          },
+          "no_hazardous_goods": {
+            "const": true,
+            "title": "No Hazardous Goods",
+            "type": "boolean"
+          },
+          "origin_hub": {
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Origin Hub",
+            "type": "string"
+          },
+          "quantity": {
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Quantity",
+            "type": "integer"
+          },
+          "reservation": {
+            "$ref": "#/components/schemas/Reservation"
+          },
+          "size": {
+            "$ref": "#/components/schemas/SizeClass"
+          },
+          "temp_zone": {
+            "$ref": "#/components/schemas/TempZone"
+          },
+          "trip_id": {
+            "format": "uuid",
+            "title": "Trip Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "trip_id",
+          "origin_hub",
+          "destination_hub",
+          "first_mile",
+          "last_mile",
+          "size",
+          "quantity",
+          "temp_zone",
+          "goods",
+          "reservation",
+          "no_hazardous_goods"
+        ],
+        "title": "BookingIn",
+        "type": "object"
+      },
+      "Custody": {
+        "enum": [
+          "planned",
+          "loaded",
+          "unloaded"
+        ],
+        "title": "Custody",
+        "type": "string"
+      },
       "DayCount": {
         "properties": {
           "count": {
@@ -99,6 +278,101 @@
         "title": "DayCount",
         "type": "object"
       },
+      "Direction": {
+        "enum": [
+          "outbound",
+          "return"
+        ],
+        "title": "Direction",
+        "type": "string"
+      },
+      "DriverShipmentOut": {
+        "properties": {
+          "eta": {
+            "format": "date-time",
+            "title": "Eta",
+            "type": "string"
+          },
+          "goods": {
+            "$ref": "#/components/schemas/GoodsCategory"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "legs": {
+            "items": {
+              "$ref": "#/components/schemas/ShipmentLegOut"
+            },
+            "title": "Legs",
+            "type": "array"
+          },
+          "next_step": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScanStep"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pickup_at": {
+            "format": "date-time",
+            "title": "Pickup At",
+            "type": "string"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "integer"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          },
+          "reservation": {
+            "$ref": "#/components/schemas/Reservation"
+          },
+          "size": {
+            "$ref": "#/components/schemas/SizeClass"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ShipmentStatus"
+          },
+          "temp_zone": {
+            "$ref": "#/components/schemas/TempZone"
+          }
+        },
+        "required": [
+          "id",
+          "ref",
+          "status",
+          "temp_zone",
+          "size",
+          "quantity",
+          "goods",
+          "reservation",
+          "pickup_at",
+          "eta",
+          "legs",
+          "next_step"
+        ],
+        "title": "DriverShipmentOut",
+        "type": "object"
+      },
+      "GoodsCategory": {
+        "enum": [
+          "food",
+          "medicine",
+          "essentials",
+          "general",
+          "hazardous",
+          "chemicals"
+        ],
+        "title": "GoodsCategory",
+        "type": "string"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -110,6 +384,322 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HubKind": {
+        "enum": [
+          "cross_dock",
+          "base",
+          "pickup_spot",
+          "van_stop"
+        ],
+        "title": "HubKind",
+        "type": "string"
+      },
+      "HubOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/HubKind"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lng": {
+            "title": "Lng",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "served_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Served By"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "kind",
+          "served_by",
+          "lat",
+          "lng"
+        ],
+        "title": "HubOut",
+        "type": "object"
+      },
+      "HubPickup": {
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "const": "hub_pickup",
+            "title": "Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "title": "HubPickup",
+        "type": "object"
+      },
+      "LegKind": {
+        "enum": [
+          "first_mile",
+          "truck",
+          "last_mile"
+        ],
+        "title": "LegKind",
+        "type": "string"
+      },
+      "LegOut": {
+        "properties": {
+          "arrives_at": {
+            "format": "date-time",
+            "title": "Arrives At",
+            "type": "string"
+          },
+          "capacity": {
+            "items": {
+              "$ref": "#/components/schemas/ZoneCapacity"
+            },
+            "title": "Capacity",
+            "type": "array"
+          },
+          "departs_at": {
+            "format": "date-time",
+            "title": "Departs At",
+            "type": "string"
+          },
+          "direction": {
+            "$ref": "#/components/schemas/Direction"
+          },
+          "disrupted": {
+            "title": "Disrupted",
+            "type": "boolean"
+          },
+          "from_hub": {
+            "title": "From Hub",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "to_hub": {
+            "title": "To Hub",
+            "type": "string"
+          },
+          "trip_id": {
+            "format": "uuid",
+            "title": "Trip Id",
+            "type": "string"
+          },
+          "truck_route": {
+            "title": "Truck Route",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "trip_id",
+          "truck_route",
+          "direction",
+          "from_hub",
+          "to_hub",
+          "departs_at",
+          "arrives_at",
+          "disrupted",
+          "capacity"
+        ],
+        "title": "LegOut",
+        "type": "object"
+      },
+      "Location": {
+        "additionalProperties": false,
+        "properties": {
+          "lat": {
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Lat",
+            "type": "number"
+          },
+          "lng": {
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Lng",
+            "type": "number"
+          }
+        },
+        "required": [
+          "lat",
+          "lng"
+        ],
+        "title": "Location",
+        "type": "object"
+      },
+      "NotificationOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "shipment_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shipment Id"
+          }
+        },
+        "required": [
+          "id",
+          "shipment_id",
+          "message",
+          "created_at"
+        ],
+        "title": "NotificationOut",
+        "type": "object"
+      },
+      "PriceIn": {
+        "additionalProperties": false,
+        "properties": {
+          "destination_hub": {
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Destination Hub",
+            "type": "string"
+          },
+          "first_mile": {
+            "discriminator": {
+              "mapping": {
+                "self_drop": "#/components/schemas/SelfDrop",
+                "van": "#/components/schemas/Van"
+              },
+              "propertyName": "mode"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SelfDrop"
+              },
+              {
+                "$ref": "#/components/schemas/Van"
+              }
+            ],
+            "title": "First Mile"
+          },
+          "goods": {
+            "$ref": "#/components/schemas/GoodsCategory"
+          },
+          "last_mile": {
+            "discriminator": {
+              "mapping": {
+                "hub_pickup": "#/components/schemas/HubPickup",
+                "van": "#/components/schemas/Van"
+              },
+              "propertyName": "mode"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/HubPickup"
+              },
+              {
+                "$ref": "#/components/schemas/Van"
+              }
+            ],
+            "title": "Last Mile"
+          },
+          "origin_hub": {
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Origin Hub",
+            "type": "string"
+          },
+          "quantity": {
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Quantity",
+            "type": "integer"
+          },
+          "reservation": {
+            "$ref": "#/components/schemas/Reservation"
+          },
+          "size": {
+            "$ref": "#/components/schemas/SizeClass"
+          },
+          "temp_zone": {
+            "$ref": "#/components/schemas/TempZone"
+          },
+          "trip_id": {
+            "format": "uuid",
+            "title": "Trip Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "trip_id",
+          "origin_hub",
+          "destination_hub",
+          "first_mile",
+          "last_mile",
+          "size",
+          "quantity",
+          "temp_zone",
+          "goods",
+          "reservation"
+        ],
+        "title": "PriceIn",
+        "type": "object"
+      },
+      "PriceOut": {
+        "properties": {
+          "benchmark_yen": {
+            "title": "Benchmark Yen",
+            "type": "integer"
+          },
+          "price_yen": {
+            "title": "Price Yen",
+            "type": "integer"
+          },
+          "saving_yen": {
+            "title": "Saving Yen",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "price_yen",
+          "benchmark_yen",
+          "saving_yen"
+        ],
+        "title": "PriceOut",
         "type": "object"
       },
       "ProvisionIn": {
@@ -157,6 +747,57 @@
         "title": "ProvisionIn",
         "type": "object"
       },
+      "RejectedScanOut": {
+        "properties": {
+          "driver_id": {
+            "format": "uuid",
+            "title": "Driver Id",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "scanned_at": {
+            "format": "date-time",
+            "title": "Scanned At",
+            "type": "string"
+          },
+          "shipment_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shipment Ref"
+          }
+        },
+        "required": [
+          "id",
+          "shipment_ref",
+          "driver_id",
+          "reason",
+          "scanned_at"
+        ],
+        "title": "RejectedScanOut",
+        "type": "object"
+      },
+      "Reservation": {
+        "enum": [
+          "hard",
+          "standard"
+        ],
+        "title": "Reservation",
+        "type": "string"
+      },
       "Role": {
         "enum": [
           "shipper",
@@ -203,6 +844,297 @@
         ],
         "title": "RouteGeometryOut",
         "type": "object"
+      },
+      "ScanIn": {
+        "additionalProperties": false,
+        "properties": {
+          "location": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Location"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "token": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "ScanIn",
+        "type": "object"
+      },
+      "ScanOut": {
+        "properties": {
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          },
+          "shipment_id": {
+            "format": "uuid",
+            "title": "Shipment Id",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ShipmentStatus"
+          },
+          "step": {
+            "$ref": "#/components/schemas/ScanStep"
+          }
+        },
+        "required": [
+          "shipment_id",
+          "ref",
+          "status",
+          "step"
+        ],
+        "title": "ScanOut",
+        "type": "object"
+      },
+      "ScanStep": {
+        "enum": [
+          "pickup",
+          "hub_in",
+          "hub_out",
+          "delivery"
+        ],
+        "title": "ScanStep",
+        "type": "string"
+      },
+      "SelfDrop": {
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "const": "self_drop",
+            "title": "Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "title": "SelfDrop",
+        "type": "object"
+      },
+      "ShipmentDetailOut": {
+        "properties": {
+          "eta": {
+            "format": "date-time",
+            "title": "Eta",
+            "type": "string"
+          },
+          "goods": {
+            "$ref": "#/components/schemas/GoodsCategory"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "legs": {
+            "items": {
+              "$ref": "#/components/schemas/ShipmentLegOut"
+            },
+            "title": "Legs",
+            "type": "array"
+          },
+          "pickup_at": {
+            "format": "date-time",
+            "title": "Pickup At",
+            "type": "string"
+          },
+          "price_yen": {
+            "title": "Price Yen",
+            "type": "integer"
+          },
+          "qr_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qr Token"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "integer"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          },
+          "reservation": {
+            "$ref": "#/components/schemas/Reservation"
+          },
+          "saving_yen": {
+            "title": "Saving Yen",
+            "type": "integer"
+          },
+          "size": {
+            "$ref": "#/components/schemas/SizeClass"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ShipmentStatus"
+          },
+          "temp_zone": {
+            "$ref": "#/components/schemas/TempZone"
+          },
+          "timeline": {
+            "items": {
+              "$ref": "#/components/schemas/TransitionOut"
+            },
+            "title": "Timeline",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "ref",
+          "status",
+          "temp_zone",
+          "size",
+          "quantity",
+          "goods",
+          "reservation",
+          "pickup_at",
+          "eta",
+          "legs",
+          "price_yen",
+          "saving_yen",
+          "qr_token",
+          "timeline"
+        ],
+        "title": "ShipmentDetailOut",
+        "type": "object"
+      },
+      "ShipmentLegOut": {
+        "properties": {
+          "custody": {
+            "$ref": "#/components/schemas/Custody"
+          },
+          "from_name": {
+            "title": "From Name",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/LegKind"
+          },
+          "to_name": {
+            "title": "To Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "from_name",
+          "to_name",
+          "custody"
+        ],
+        "title": "ShipmentLegOut",
+        "type": "object"
+      },
+      "ShipmentOut": {
+        "properties": {
+          "eta": {
+            "format": "date-time",
+            "title": "Eta",
+            "type": "string"
+          },
+          "goods": {
+            "$ref": "#/components/schemas/GoodsCategory"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "legs": {
+            "items": {
+              "$ref": "#/components/schemas/ShipmentLegOut"
+            },
+            "title": "Legs",
+            "type": "array"
+          },
+          "pickup_at": {
+            "format": "date-time",
+            "title": "Pickup At",
+            "type": "string"
+          },
+          "price_yen": {
+            "title": "Price Yen",
+            "type": "integer"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "integer"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          },
+          "reservation": {
+            "$ref": "#/components/schemas/Reservation"
+          },
+          "saving_yen": {
+            "title": "Saving Yen",
+            "type": "integer"
+          },
+          "size": {
+            "$ref": "#/components/schemas/SizeClass"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ShipmentStatus"
+          },
+          "temp_zone": {
+            "$ref": "#/components/schemas/TempZone"
+          }
+        },
+        "required": [
+          "id",
+          "ref",
+          "status",
+          "temp_zone",
+          "size",
+          "quantity",
+          "goods",
+          "reservation",
+          "pickup_at",
+          "eta",
+          "legs",
+          "price_yen",
+          "saving_yen"
+        ],
+        "title": "ShipmentOut",
+        "type": "object"
+      },
+      "ShipmentStatus": {
+        "enum": [
+          "draft",
+          "reserved",
+          "confirmed",
+          "assigned",
+          "awaiting_pickup",
+          "picked_up",
+          "in_transit",
+          "delivered",
+          "cancelled",
+          "bumped",
+          "failed_pickup",
+          "failed_delivery",
+          "exception"
+        ],
+        "title": "ShipmentStatus",
+        "type": "string"
       },
       "SigninCounts": {
         "properties": {
@@ -297,6 +1229,27 @@
         "title": "SignupIn",
         "type": "object"
       },
+      "SizeClass": {
+        "enum": [
+          "S",
+          "M",
+          "L",
+          "cage",
+          "pallet"
+        ],
+        "title": "SizeClass",
+        "type": "string"
+      },
+      "TempZone": {
+        "enum": [
+          "ambient",
+          "controlled",
+          "chilled",
+          "frozen"
+        ],
+        "title": "TempZone",
+        "type": "string"
+      },
       "TokenOut": {
         "properties": {
           "access_token": {
@@ -322,6 +1275,36 @@
           "user"
         ],
         "title": "TokenOut",
+        "type": "object"
+      },
+      "TransitionOut": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ShipmentStatus"
+          }
+        },
+        "required": [
+          "status",
+          "at",
+          "location"
+        ],
+        "title": "TransitionOut",
         "type": "object"
       },
       "UserOut": {
@@ -479,6 +1462,55 @@
         ],
         "title": "ValidationError",
         "type": "object"
+      },
+      "Van": {
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "const": "van",
+            "title": "Mode",
+            "type": "string"
+          },
+          "stop_code": {
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Stop Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode",
+          "stop_code"
+        ],
+        "title": "Van",
+        "type": "object"
+      },
+      "ZoneCapacity": {
+        "properties": {
+          "kg_free": {
+            "title": "Kg Free",
+            "type": "number"
+          },
+          "m3_free": {
+            "title": "M3 Free",
+            "type": "number"
+          },
+          "pallets_free": {
+            "title": "Pallets Free",
+            "type": "integer"
+          },
+          "temp_zone": {
+            "$ref": "#/components/schemas/TempZone"
+          }
+        },
+        "required": [
+          "temp_zone",
+          "pallets_free",
+          "kg_free",
+          "m3_free"
+        ],
+        "title": "ZoneCapacity",
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -494,6 +1526,64 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/admin/legs": {
+      "get": {
+        "operationId": "admin_legs_api_admin_legs_get",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "kaeribin_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kaeribin Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AdminLegOut"
+                  },
+                  "title": "Response Admin Legs Api Admin Legs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Admin Legs",
+        "tags": [
+          "shipments"
+        ]
+      }
+    },
     "/api/admin/metrics/auth": {
       "get": {
         "operationId": "auth_metrics_endpoint_api_admin_metrics_auth_get",
@@ -545,6 +1635,122 @@
         "summary": "Auth Metrics Endpoint",
         "tags": [
           "admin"
+        ]
+      }
+    },
+    "/api/admin/scans/rejected": {
+      "get": {
+        "operationId": "admin_rejected_scans_api_admin_scans_rejected_get",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "kaeribin_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kaeribin Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RejectedScanOut"
+                  },
+                  "title": "Response Admin Rejected Scans Api Admin Scans Rejected Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Admin Rejected Scans",
+        "tags": [
+          "shipments"
+        ]
+      }
+    },
+    "/api/admin/shipments": {
+      "get": {
+        "operationId": "admin_shipments_api_admin_shipments_get",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "kaeribin_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kaeribin Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ShipmentDetailOut"
+                  },
+                  "title": "Response Admin Shipments Api Admin Shipments Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Admin Shipments",
+        "tags": [
+          "shipments"
         ]
       }
     },
@@ -1003,6 +2209,180 @@
         ]
       }
     },
+    "/api/driver/shipments": {
+      "get": {
+        "operationId": "list_driver_shipments_api_driver_shipments_get",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "kaeribin_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kaeribin Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DriverShipmentOut"
+                  },
+                  "title": "Response List Driver Shipments Api Driver Shipments Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Driver Shipments",
+        "tags": [
+          "shipments"
+        ]
+      }
+    },
+    "/api/hubs": {
+      "get": {
+        "operationId": "list_hubs_api_hubs_get",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "kaeribin_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kaeribin Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/HubOut"
+                  },
+                  "title": "Response List Hubs Api Hubs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Hubs",
+        "tags": [
+          "shipments"
+        ]
+      }
+    },
+    "/api/legs": {
+      "get": {
+        "operationId": "list_legs_api_legs_get",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "kaeribin_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kaeribin Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LegOut"
+                  },
+                  "title": "Response List Legs Api Legs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Legs",
+        "tags": [
+          "shipments"
+        ]
+      }
+    },
     "/api/maps/routes/okutama-demo": {
       "get": {
         "operationId": "okutama_demo_route_api_maps_routes_okutama_demo_get",
@@ -1054,6 +2434,376 @@
         "summary": "Okutama Demo Route",
         "tags": [
           "maps"
+        ]
+      }
+    },
+    "/api/notifications": {
+      "get": {
+        "operationId": "list_notifications_api_notifications_get",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "kaeribin_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kaeribin Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/NotificationOut"
+                  },
+                  "title": "Response List Notifications Api Notifications Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Notifications",
+        "tags": [
+          "shipments"
+        ]
+      }
+    },
+    "/api/scans": {
+      "post": {
+        "operationId": "scan_api_scans_post",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "kaeribin_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kaeribin Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScanIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Scan",
+        "tags": [
+          "shipments"
+        ]
+      }
+    },
+    "/api/shipments": {
+      "get": {
+        "operationId": "list_shipments_api_shipments_get",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "kaeribin_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kaeribin Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ShipmentOut"
+                  },
+                  "title": "Response List Shipments Api Shipments Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Shipments",
+        "tags": [
+          "shipments"
+        ]
+      },
+      "post": {
+        "operationId": "book_shipment_api_shipments_post",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "kaeribin_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kaeribin Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookingIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShipmentDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Book Shipment",
+        "tags": [
+          "shipments"
+        ]
+      }
+    },
+    "/api/shipments/price": {
+      "post": {
+        "operationId": "price_shipment_api_shipments_price_post",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "kaeribin_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kaeribin Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PriceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Price Shipment",
+        "tags": [
+          "shipments"
+        ]
+      }
+    },
+    "/api/shipments/{shipment_id}": {
+      "get": {
+        "operationId": "get_shipment_api_shipments__shipment_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "shipment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Shipment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "kaeribin_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kaeribin Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShipmentDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Shipment",
+        "tags": [
+          "shipments"
         ]
       }
     },
