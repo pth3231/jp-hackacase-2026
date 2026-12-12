@@ -18,7 +18,7 @@
     "eslint": "^9.39.5",
     "eslint-config-expo": "^58.0.4",
     "prettier": "^3.10.2",
-    "react-test-renderer": "^19.3.0",
+    "react-test-renderer": "19.3.0",
     "typescript": "~6.0.3"
   },
   "scripts": {
@@ -44,5 +44,8 @@
         "lines": 80
       }
     }
+  },
+  "overrides": {
+    "test-exclude": "^7.0.2"
   }
 }
