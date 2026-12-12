@@ -16,6 +16,13 @@ export default tseslint.config(
       "@typescript-eslint/consistent-type-imports": "error",
       "@typescript-eslint/no-explicit-any": "error",
       "@typescript-eslint/ban-ts-comment": "error",
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "JSXAttribute[name.name='style']",
+          message: "No inline styles: use Tailwind utility classes (see CLAUDE.md Styling).",
+        },
+      ],
     },
   },
   { plugins: { "react-hooks": reactHooks }, rules: reactHooks.configs.recommended.rules },
