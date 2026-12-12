@@ -22,7 +22,8 @@ Backend modules follow the architecture diagram: auth, route & schedule, booking
 
 Prefer the scripts (work from any directory): `scripts/setup.sh` (once), `scripts/test.sh [--fast] [backend|admin|LINE|mobile|e2e]`, `scripts/build.sh`, `scripts/run.sh [backend admin LINE]` or `scripts/run.sh mobile`. Per-app commands below.
 
-Local services: `docker compose up -d` (PostgreSQL 16, S3 emulator `adobe/s3mock`; MinIO images are no longer pullable). Env vars: copy `.env.example` to `.env`.
+Local services: `docker compose up -d` (PostgreSQL 16, S3 emulator `adobe/s3mock`; MinIO images are no longer pullable). Env vars: copy `.env.example` to `.env`. Auth needs `AUTH_PEPPER` and `AUTH_JWT_SECRET` (each >= 32 chars; auth routes answer 503 until set; changing the pepper invalidates all password hashes); optional `AUTH_TOKEN_TTL_MINUTES`.
+First `super_admin`: set `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD`, then `cd backend && uv run python -m scripts.bootstrap_admin` (no-op if one exists). Public sign-up creates shippers only; a `super_admin` provisions every other role.
 
 | Where | Install | Test | Single test | Lint / types |
 |---|---|---|---|---|
@@ -47,15 +48,31 @@ Expo SDK changes often: before touching Expo/RN APIs read `frontend/mobile/AGENT
 7. Coverage floors: 90% lines on domain modules (reservation, capacity, QR, auth), 80% overall per app. A floor, not a target; no meaningless tests.
 8. Gates: pre-commit hooks on commit and the full suite run locally before asking for review. `.github/workflows/ci.yml` exists but is not enforced (no branch protection, no deployment yet).
 
+## Styling
+
+- **Web apps (`frontend/admin`, `frontend/LINE`)**: Tailwind CSS v4 via `@tailwindcss/vite`. No other CSS framework, component library (MUI, Ant, etc.) or CSS-in-JS. Admin may add shadcn/ui (copied into the repo); LINE stays lightweight.
+- **Driver app (`frontend/mobile`)**: React Native `StyleSheet`. No NativeWind (Expo SDK churn).
+- **Shared tokens**: colours, spacing and temperature-zone colours (ambient, chilled, frozen) live in `frontend/shared/tokens`; Tailwind theme and mobile both read from it. Never hard-code hex values or magic spacing in components.
+- No inline `style` props in web apps and no ad-hoc CSS files beyond the Tailwind entry file; use utility classes.
+- UI work goes through `impeccable` (no default boilerplate look). Deviating from this stack needs an issue and reviewer approval first.
+
 ## Strict typing
 
 - Python: `mypy --strict` plus `disallow_any_explicit`; ruff with `ANN` (all functions annotated). No `Any`, no bare `# type: ignore`. Validate input at boundaries with Pydantic models.
 - TypeScript: `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `verbatimModuleSyntax`; ESLint `strictTypeChecked`. No `any`, no `@ts-ignore`/`@ts-expect-error` without a reason, no `!` non-null assertions; narrow unknown data (`typeof`, schema parse). API types come from `frontend/shared/api-types.ts`.
 - Fix type errors at the cause; do not cast around them.
 
+## Dependencies
+
+- After touching any `package.json` or lockfile run `scripts/check-deps.sh` (also a pre-commit hook). It applies npm's real resolver to every package, so peer conflicts and stale lockfiles fail here instead of in `scripts/setup.sh`.
+- Upgrade interlocked groups together in one change, never one package at a time: `vitest` + `@vitest/coverage-v8` + `vite` + `@vitejs/plugin-react` + `@testing-library/jest-dom` (web apps); `react` + `react-test-renderer` + `react-native` + `expo` (mobile).
+- Mobile: `react` is pinned by the Expo SDK, so `react-test-renderer` is pinned to the exact same version (no caret). Use `npx expo install` to add Expo packages.
+- `frontend/shared` takes TypeScript only through `openapi-typescript`'s peer range (`^5.x`); do not add a `typescript` dependency there until that package supports a newer major. `automation` runs the newest TypeScript.
+- Remaining npm deprecation warnings in `frontend/mobile` (eslint 9, glob, whatwg-encoding) come from `jest-expo` and `eslint-config-expo`; they clear when those upgrade (eslint 10 currently crashes `eslint-plugin-react`).
+
 ## Domain rules (enforce with tests)
 
-- **Capacity**: a route has trips; a trip has ordered legs, outbound and return. Each leg publishes pallets, kg, m³, temperature zones (ambient, chilled 2–8 °C, frozen), time windows, pickup/drop-off spots. Return legs are first-class and shown to shippers; matching prefers legs below the target fill rate. Track fill rate and empty-leg km per leg (shown in admin).
+- **Capacity**: a route has trips; a trip has ordered legs, outbound and return. Each leg publishes pallets, kg, m³, temperature zones (ambient, controlled 10–20 °C, chilled 2–8 °C, frozen ≤ −18 °C; vehicle body type is separate, see `docs/context/product-decisions.md` C4), time windows, pickup/drop-off spots. Return legs are first-class and shown to shippers; matching prefers legs below the target fill rate. Track fill rate and empty-leg km per leg (shown in admin).
 - **Hard reservation** (medicine, food, essentials): guaranteed once confirmed, never overbooked, never bumped; needs matching temperature handling; goods compatibility enforced (no food with chemicals/hazmat); admin-configured share of a leg can be held for anchors until a cutoff. **Standard reservation** may be bumped to the next suitable trip during a disruption, with automatic credit and notification.
 - **Enforce capacity in the database** (transactions with row locks or constraints) so concurrent bookings cannot exceed it; prove it with concurrency tests.
 - **Shipment state machine**: `draft → reserved → confirmed → assigned → awaiting_pickup → picked_up → in_transit → delivered`; others: `cancelled`, `bumped`, `failed_pickup`, `failed_delivery`, `exception`. Only listed transitions are allowed; log every transition with actor, timestamp, location.

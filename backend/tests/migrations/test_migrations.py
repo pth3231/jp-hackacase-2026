@@ -5,7 +5,9 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from sqlalchemy import create_engine, inspect
-from testcontainers.postgres import PostgresContainer
+from testcontainers.community.postgres import PostgresContainer
+
+from app.db import session
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -25,7 +27,11 @@ def _config(url: str) -> Config:
     return cfg
 
 
-def test_migrations_upgrade_then_downgrade(pg_url: str) -> None:
+def test_migrations_upgrade_then_downgrade(pg_url: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    def reject_application_connection() -> None:
+        pytest.fail("Migration tests must only use disposable PostgreSQL")
+
+    monkeypatch.setattr(session.engine, "connect", reject_application_connection)
     cfg = _config(pg_url)
     command.upgrade(cfg, "head")
     assert "alembic_version" in inspect(create_engine(pg_url)).get_table_names()

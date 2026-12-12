@@ -1,0 +1,130 @@
+/* Mirrors tokens.ts (drift is caught by tokens.test.ts). Edit tokens.ts first. */
+@theme {
+  --color-white: #ffffff;
+  --color-blue-50: #eff5ff;
+  --color-blue-100: #dbe8fe;
+  --color-blue-200: #bfd6fe;
+  --color-blue-300: #93b8fc;
+  --color-blue-400: #5e92f8;
+  --color-blue-500: #3b73f0;
+  --color-blue-600: #2563eb;
+  --color-blue-700: #1d4fd8;
+  --color-blue-800: #1e40af;
+  --color-blue-900: #1e3a8a;
+  --color-ink-50: #f5f7fb;
+  --color-ink-100: #edf1f7;
+  --color-ink-200: #e1e7f0;
+  --color-ink-300: #c9d2e0;
+  --color-ink-400: #94a0b8;
+  --color-ink-500: #5b677e;
+  --color-ink-600: #465168;
+  --color-ink-700: #344057;
+  --color-ink-800: #1f2a40;
+  --color-ink-900: #0f1829;
+  --color-green-50: #ecfdf3;
+  --color-green-600: #16a34a;
+  --color-green-700: #15803d;
+  --color-amber-50: #fff7e6;
+  --color-amber-500: #f59e0b;
+  --color-amber-800: #92400e;
+  --color-red-50: #fef0f0;
+  --color-red-600: #dc2626;
+  --color-red-700: #b91c1c;
+  --color-cyan-50: #ecfaff;
+  --color-cyan-600: #0891b2;
+  --color-cyan-800: #155e75;
+  --color-canvas: var(--color-ink-50);
+  --color-surface: var(--color-white);
+  --color-sunken: var(--color-ink-100);
+  --color-fg: var(--color-ink-900);
+  --color-fg-muted: var(--color-ink-500);
+  --color-border: var(--color-ink-200);
+  --color-border-strong: var(--color-ink-300);
+  --color-scrim: rgb(15 24 41 / 0.4);
+  --color-primary: var(--color-blue-600);
+  --color-primary-pressed: var(--color-blue-700);
+  --color-primary-soft: var(--color-blue-50);
+  --color-primary-text: var(--color-blue-700);
+  --color-on-primary: var(--color-white);
+  --color-success: var(--color-green-600);
+  --color-success-soft: var(--color-green-50);
+  --color-success-text: var(--color-green-700);
+  --color-warning: var(--color-amber-500);
+  --color-warning-soft: var(--color-amber-50);
+  --color-warning-text: var(--color-amber-800);
+  --color-danger: var(--color-red-600);
+  --color-danger-soft: var(--color-red-50);
+  --color-danger-text: var(--color-red-700);
+  --color-on-danger: var(--color-white);
+  --color-info: var(--color-cyan-600);
+  --color-info-soft: var(--color-cyan-50);
+  --color-info-text: var(--color-cyan-800);
+  --color-map-land: #eef2f7;
+  --color-map-park: #e3eee6;
+  --color-map-water: #d6e4f2;
+  --color-map-road: #ffffff;
+  --color-map-road-edge: #dde4ee;
+  --color-map-label: var(--color-ink-400);
+  --color-route-glow: rgb(37 99 235 / 0.28);
+  --color-zone-ambient: #d97706;
+  --color-zone-chilled: #0284c7;
+  --color-zone-frozen: #4f46e5;
+
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.25rem;
+  --radius-pill: 9999px;
+
+  --shadow-card: 0 1px 2px rgb(15 24 41 / 0.06), 0 6px 20px -6px rgb(15 24 41 / 0.14);
+  --shadow-float: 0 2px 4px rgb(15 24 41 / 0.08), 0 14px 32px -10px rgb(15 24 41 / 0.22);
+  --shadow-sheet: 0 -4px 8px rgb(15 24 41 / 0.04), 0 -14px 36px -10px rgb(15 24 41 / 0.2);
+  --shadow-marker: 0 2px 6px rgb(15 24 41 / 0.22);
+
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  --text-title: 1.5rem;
+  --text-title--line-height: 1.875rem;
+  --text-heading: 1.125rem;
+  --text-heading--line-height: 1.5rem;
+  --text-row: 1rem;
+  --text-row--line-height: 1.375rem;
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.375rem;
+  --text-meta: 0.8125rem;
+  --text-meta--line-height: 1.125rem;
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1rem;
+
+  --spacing-tap: 2.75rem;
+  --spacing-topbar: 4.5rem;
+  --spacing-tabbar: 4rem;
+  --spacing-row: 4.5rem;
+  --spacing-inset: 0.75rem;
+  --spacing-nudge: 0.25rem;
+
+  --container-shell: 26.875rem;
+
+  --z-map: 0;
+  --z-sheet: 20;
+  --z-bar: 30;
+  --z-toast: 50;
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --duration-press: 100ms;
+  --duration-fade: 180ms;
+  --duration-sheet: 320ms;
+}
+
+/* Dark theme (not shipped yet): override the SEMANTIC colours only, e.g.
+   [data-theme="dark"] { --color-canvas: var(--color-ink-900); --color-surface: var(--color-ink-800); ... }
+   Components never reference primitives, so nothing else changes. */
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-press: 0.01ms;
+    --duration-fade: 0.01ms;
+    --duration-sheet: 0.01ms;
+  }
+}

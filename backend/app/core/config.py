@@ -1,0 +1,28 @@
+from pathlib import Path
+
+from pydantic import SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=Path(__file__).resolve().parents[3] / ".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    app_name: str = "kaeribin API"
+    database_url: SecretStr = SecretStr("postgresql+psycopg://localhost:5432/logistics")
+
+    # Auth. Secrets have no usable default: auth answers 503 until both are set (>= 32 chars each).
+    auth_pepper: SecretStr = SecretStr("")
+    auth_jwt_secret: SecretStr = SecretStr("")
+    auth_token_ttl_minutes: int = 30
+    auth_argon_time_cost: int = 3
+    auth_argon_memory_cost: int = 65536  # KiB
+    auth_argon_parallelism: int = 4
+    bootstrap_admin_email: str = ""
+    bootstrap_admin_password: SecretStr = SecretStr("")
+
+
+settings = Settings()

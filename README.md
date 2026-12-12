@@ -80,6 +80,14 @@ scripts/test.sh [--fast]                         # lint + types + tests, e2e las
 scripts/build.sh                                 # contract + production bundles
 ```
 
+Using the scripts:
+
+- Prerequisites: Docker, [`uv`](https://docs.astral.sh/uv/), Node.js and npm. Run `scripts/setup.sh` first, and edit `.env` if needed.
+- They work from any directory and stop at the first failing step.
+- `scripts/run.sh [backend admin LINE]` starts Docker services plus the chosen apps (default: all three). Ctrl+C stops the apps; Docker keeps running until `docker compose down`.
+- `scripts/run.sh mobile` is interactive, so run it alone in its own terminal.
+- `scripts/test.sh [--fast] [backend|shared|admin|LINE|mobile|e2e ...]` runs lint, types and tests per target (default: all). `--fast` skips Docker-backed backend tests and e2e.
+
 Or by hand:
 
 ```bash

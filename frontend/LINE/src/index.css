@@ -1,0 +1,47 @@
+@import "tailwindcss";
+@import "../../shared/tokens.css";
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    font-size: 16px;
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    margin: 0;
+    background: var(--color-canvas);
+    color: var(--color-fg);
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+    overscroll-behavior: none;
+  }
+  /* Browser surfaces carry the palette: selection, caret, focus, scrollbars. */
+  ::selection {
+    background: var(--color-blue-200);
+    color: var(--color-ink-900);
+  }
+  input,
+  textarea {
+    caret-color: var(--color-primary);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-border-strong) transparent;
+  }
+  button {
+    font: inherit;
+    touch-action: manipulation;
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
