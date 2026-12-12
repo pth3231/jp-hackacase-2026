@@ -1,0 +1,18 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: kaeribin
+      POSTGRES_PASSWORD: kaeribin
+      POSTGRES_DB: kaeribin
+    ports: ["5432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kaeribin"]
+      interval: 5s
+      retries: 10
+  s3:
+    # Local S3-compatible blob store (MinIO community images are no longer published).
+    image: adobe/s3mock:latest
+    environment:
+      initialBuckets: kaeribin
+    ports: ["9090:9090"]

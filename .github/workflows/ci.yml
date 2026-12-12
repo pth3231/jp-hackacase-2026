@@ -1,0 +1,53 @@
+name: CI
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop]
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: backend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --locked
+      - run: uv run ruff check . && uv run ruff format --check .
+      - run: uv run mypy
+      - run: uv run pytest --cov # includes docker-backed tests (testcontainers)
+
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: cd backend && uv sync --locked
+      - run: make contract
+      - run: git diff --exit-code frontend/shared # fails if schema/types are stale
+
+  web:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix: { app: [admin, LINE, mobile] }
+    defaults: { run: { working-directory: "frontend/${{ matrix.app }}" } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test:cov
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: cd frontend/admin && npm ci
+      - run: cd automation && npm ci && npx playwright install --with-deps chromium
+      - run: cd automation && npm run lint && npm run e2e
