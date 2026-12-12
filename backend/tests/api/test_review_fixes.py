@@ -19,7 +19,7 @@ READS = "SELECT count(*) FROM auth_events WHERE event = 'admin_read' AND actor_i
 
 def _raise_unauthenticated() -> HTTPException:
     with pytest.raises(HTTPException) as e:
-        deps.current_user(None, None, None)  # type: ignore[arg-type]  # reason: no creds short-circuits
+        deps.current_user(None, None, None, None)  # type: ignore[arg-type]  # reason: no creds short-circuits
     return e.value
 
 

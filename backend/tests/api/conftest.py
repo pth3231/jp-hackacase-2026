@@ -50,7 +50,13 @@ class Env:
         email = email or f"{role.value}-{uuid.uuid4().hex[:6]}@example.com"
         with self.sessions() as s:
             user = service.create_user(
-                s, self.ctx, email=email, password=PASSWORD, display_name=role.value, role=role
+                s,
+                self.ctx,
+                email=email,
+                password=PASSWORD,
+                display_name=role.value,
+                role=role,
+                carrier="Test Carrier" if role is Role.delivery else None,
             )
             s.commit()
             token = self.ctx.tokens.issue(user.id)
@@ -86,6 +92,7 @@ async def env(pg_url: str) -> AsyncIterator[Env]:
         auth_argon_time_cost=1,
         auth_argon_memory_cost=8,
         auth_argon_parallelism=1,
+        auth_cookie_secure=False,  # the test client speaks http
     )
     engine = create_engine(pg_url)
     with engine.begin() as conn:

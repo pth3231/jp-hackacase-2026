@@ -70,7 +70,7 @@ async def test_role_changes_are_counted(env: Env) -> None:
     users = (await env.client.get("/api/admin/users", headers=bearer(admin))).json()["items"]
     uid = next(u["id"] for u in users if u["email"] == "x@example.com")
     await env.client.patch(
-        f"/api/admin/users/{uid}/role", json={"role": "delivery"}, headers=bearer(admin)
+        f"/api/admin/users/{uid}/role", json={"role": "ops_viewer"}, headers=bearer(admin)
     )
     m = (await env.client.get(METRICS, headers=bearer(admin))).json()
     assert m["role_changes_30d"] == 1

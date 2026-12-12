@@ -39,7 +39,12 @@ def _values(e: type[Role]) -> list[str]:
 
 class User(Base):
     __tablename__ = "users"
-    __table_args__ = (CheckConstraint(f"role IN ({ROLES})", name="users_role_valid"),)
+    __table_args__ = (
+        CheckConstraint(f"role IN ({ROLES})", name="users_role_valid"),
+        CheckConstraint(
+            "role <> 'delivery' OR carrier IS NOT NULL", name="users_driver_has_carrier"
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
     email: Mapped[str] = mapped_column(String(254), unique=True)
@@ -48,6 +53,7 @@ class User(Base):
         Enum(Role, native_enum=False, length=20, create_constraint=False, values_callable=_values)
     )
     display_name: Mapped[str] = mapped_column(String(100))
+    carrier: Mapped[str | None] = mapped_column(String(100))  # set for drivers (role delivery)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     failed_attempts: Mapped[int] = mapped_column(Integer, default=0)
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

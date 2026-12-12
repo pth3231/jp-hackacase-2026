@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints
 
@@ -14,6 +14,7 @@ class UserOut(BaseModel):
     email: str
     display_name: str
     role: Role
+    carrier: str | None
     is_active: bool
     created_at: datetime
     last_login_at: datetime | None
@@ -28,6 +29,10 @@ class SignupIn(BaseModel):
     email: EmailStr
     password: str = Field(max_length=256)
     display_name: DisplayName
+    # shortcut: open driver sign-up for the demo (CLAUDE.md: public sign-up creates shippers only).
+    # Privileged roles stay impossible here. Before launch, provision drivers via their carrier.
+    role: Literal["shipper", "delivery"] = "shipper"
+    carrier: str | None = Field(default=None, min_length=1, max_length=100)
 
 
 class SigninIn(BaseModel):

@@ -68,8 +68,8 @@ export function Kit() {
         <h2 className="mb-3 text-heading font-semibold">Rows, loading, empty</h2>
         <ul>
           <ListRow
-            avatar={<Avatar name="Hakusan Pickup" />}
-            title="Hakusan Pickup Spot"
+            avatar={<Avatar name="Tachikawa Hub" />}
+            title="Tachikawa Hub"
             meta="0.5 km"
             status={{ text: "Open until 18:00", tone: "success" }}
           />

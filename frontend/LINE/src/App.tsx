@@ -1,6 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
+import { restore, signOut, type User as Account } from "./auth";
 import { orders, type Order } from "./demo-data";
+import { AuthGate } from "./screens/AuthGate";
 import { DeliveryDetail } from "./screens/DeliveryDetail";
 import { Kit } from "./screens/Kit";
 import { ShipperHome } from "./screens/ShipperHome";
@@ -8,6 +10,7 @@ import { Tracking } from "./screens/Tracking";
 import { Package, Route, User, Wallet } from "./ui/icons";
 import { EmptyState } from "./ui/states";
 import { TabBar } from "./ui/TabBar";
+import { Button } from "./ui/Button";
 import { Toast, useToast } from "./ui/Toast";
 
 const tabs = [
@@ -20,7 +23,37 @@ const tabs = [
 type View =
   { name: "list" } | { name: "detail"; order: Order } | { name: "tracking"; order: Order };
 
+// Visitors must sign up (or sign in) before they see anything else.
 export function App() {
+  const [user, setUser] = useState<Account | null>(null);
+  const [checking, setChecking] = useState(true);
+  useEffect(() => {
+    void restore().then((u) => {
+      setUser(u);
+      setChecking(false);
+    });
+  }, []);
+
+  if (checking) return <Shell>{null}</Shell>;
+  if (user === null)
+    return (
+      <Shell>
+        <AuthGate onSignedIn={setUser} />
+      </Shell>
+    );
+  return (
+    <Home
+      user={user}
+      onSignOut={() => {
+        void signOut().then(() => {
+          setUser(null);
+        });
+      }}
+    />
+  );
+}
+
+export function Home({ user, onSignOut }: { user: Account; onSignOut: () => void }) {
   const [tab, setTab] = useState("orders");
   const [view, setView] = useState<View>({ name: "list" });
   const { toast, show } = useToast();
@@ -66,6 +99,16 @@ export function App() {
             setView({ name: "detail", order: o });
           }}
         />
+      );
+    if (tab === "profile")
+      return (
+        <section aria-label="Profile" className="space-y-4 px-6 pt-12">
+          <h1 className="text-title font-bold text-fg">{user.display_name}</h1>
+          <p className="text-body text-fg-muted">{user.email}</p>
+          <Button variant="secondary" full onClick={onSignOut}>
+            Sign out
+          </Button>
+        </section>
       );
     return (
       <EmptyState

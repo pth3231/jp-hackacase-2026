@@ -18,7 +18,7 @@ kaeribin (帰り便, "return trip") is an asset-light logistics platform that se
 - Stack is fixed (CLAUDE.md): React + TS + Vite, Tailwind v4 only, tokens in `frontend/shared`, no component library, no inline `style` props, no hard-coded hex in components, strict TypeScript.
 - Shipment states: draft, reserved, confirmed, assigned, awaiting_pickup, picked_up, in_transit, delivered, plus cancelled, bumped, failed_pickup, failed_delivery, exception.
 - Temperature zones: ambient, chilled, frozen. Reservation kinds: hard (guaranteed) and standard (bumpable).
-- Decided with the user: English-only UI copy for now; light theme only, tokens dark-ready; hero map is a styled SVG placeholder (no map library yet); icon set is lucide-react; system UI font stack with tabular numerals; tokens in `frontend/shared`, components in `frontend/LINE/src/ui`.
+- Decided with the user: English-only UI copy for now; light theme only, tokens dark-ready; web hero map is a styled SVG placeholder (no web map library yet), while native mobile order maps use Google Maps and Google Routes road geometry; icon set is lucide-react; system UI font stack with tabular numerals; tokens in `frontend/shared`, components in `frontend/LINE/src/ui`.
 - All demo data in the UI is synthetic (the case, companies and figures are fictional).
 
 ## Brand Commitments (binding, from the user's brief)

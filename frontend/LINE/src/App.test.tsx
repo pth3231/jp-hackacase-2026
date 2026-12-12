@@ -2,7 +2,19 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
-import { App } from "./App";
+import { Home } from "./App";
+
+const account = {
+  id: "11111111-1111-1111-1111-111111111111",
+  email: "aiko@example.com",
+  display_name: "Aiko",
+  carrier: null,
+  role: "shipper" as const,
+  is_active: true,
+  created_at: "2026-12-13T00:00:00Z",
+  last_login_at: null,
+};
+const App = () => <Home user={account} onSignOut={() => undefined} />;
 
 describe("App shell", () => {
   it("opens on Orders with the sheet and the tab bar", () => {

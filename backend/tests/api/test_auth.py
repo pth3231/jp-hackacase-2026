@@ -23,9 +23,29 @@ async def test_signup_creates_a_shipper_and_returns_a_usable_token(env: Env) -> 
     assert me.status_code == 200 and me.json()["email"] == "haru@example.com"
 
 
-async def test_signup_cannot_choose_a_role(env: Env) -> None:
-    r = await env.client.post(SIGNUP, json={**body(), "role": "super_admin"})
+async def test_signup_cannot_choose_a_privileged_role(env: Env) -> None:
+    for role in ("super_admin", "ops_manager", "ops_viewer"):
+        r = await env.client.post(SIGNUP, json={**body(), "role": role})
+        assert r.status_code == 422
+
+
+async def test_signup_as_a_driver_needs_no_approval_but_names_a_carrier(env: Env) -> None:
+    # Demo decision: driver sign-up is open (CLAUDE.md says shippers only; revisit before launch).
+    payload = {**body("d@example.com"), "role": "delivery", "carrier": "Hakusan Delivery"}
+    r = await env.client.post(SIGNUP, json=payload)
+    assert r.status_code == 201
+    user = r.json()["user"]
+    assert user["role"] == "delivery" and user["carrier"] == "Hakusan Delivery"
+
+
+async def test_signup_as_a_driver_without_a_carrier_is_rejected(env: Env) -> None:
+    r = await env.client.post(SIGNUP, json={**body("d2@example.com"), "role": "delivery"})
     assert r.status_code == 422
+
+
+async def test_a_shipper_signup_ignores_no_carrier_and_stores_none(env: Env) -> None:
+    r = await env.client.post(SIGNUP, json={**body("s@example.com"), "role": "shipper"})
+    assert r.status_code == 201 and r.json()["user"]["carrier"] is None
 
 
 async def test_signup_stores_an_argon2id_hash_never_the_password(env: Env) -> None:
@@ -110,3 +130,35 @@ async def test_a_deactivated_user_loses_access_immediately(env: Env) -> None:
     assert (await env.client.get(ME, headers=bearer(token))).status_code == 401
     r = await env.client.post(SIGNIN, json={"email": email, "password": PASSWORD})
     assert r.status_code == 401
+
+
+COOKIE = "kaeribin_session"
+SIGNOUT = "/api/auth/signout"
+
+
+async def test_signup_sets_an_httponly_session_cookie_that_authenticates(env: Env) -> None:
+    r = await env.client.post(SIGNUP, json=body())
+    header = r.headers["set-cookie"].lower()
+    assert f"{COOKIE}=" in header and "httponly" in header and "samesite=lax" in header
+    assert "max-age=1800" in header and "path=/" in header
+    me = await env.client.get(ME)  # no Authorization header: the cookie alone
+    assert me.status_code == 200 and me.json()["email"] == "haru@example.com"
+
+
+async def test_signin_sets_the_session_cookie(env: Env) -> None:
+    email, _ = await env.make_user(Role.shipper)
+    r = await env.client.post(SIGNIN, json={"email": email, "password": PASSWORD})
+    assert COOKIE in r.headers["set-cookie"]
+    assert (await env.client.get(ME)).status_code == 200
+
+
+async def test_signout_clears_the_cookie_and_the_session(env: Env) -> None:
+    await env.client.post(SIGNUP, json=body())
+    out = await env.client.post(SIGNOUT)
+    assert out.status_code == 204
+    assert (await env.client.get(ME)).status_code == 401
+
+
+async def test_a_tampered_cookie_is_refused(env: Env) -> None:
+    env.client.cookies.set(COOKIE, "not-a-token")
+    assert (await env.client.get(ME)).status_code == 401

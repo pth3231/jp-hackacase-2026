@@ -49,5 +49,8 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
       - run: cd frontend/admin && npm ci
+      - run: cd frontend/LINE && npm ci
+      - uses: astral-sh/setup-uv@v5
+      - run: docker compose up -d --wait postgres
       - run: cd automation && npm ci && npx playwright install --with-deps chromium
       - run: cd automation && npm run lint && npm run e2e

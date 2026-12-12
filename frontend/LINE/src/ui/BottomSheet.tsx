@@ -26,13 +26,19 @@ export function BottomSheet({
   children: ReactNode;
 }) {
   const root = useRef<HTMLElement>(null);
-  const drag = useRef<{ y: number; t: number; start: number; active: boolean } | null>(null);
+  const drag = useRef<{ y: number; start: number; active: boolean } | null>(null);
+  // Where a free drag was released (px). It wins over the snap point until the handle or keys are used.
+  const free = useRef<number | null>(null);
 
   const geometry = () => {
     const el = root.current;
     const parentH = el?.parentElement?.clientHeight ?? 0;
     const sheetH = el?.clientHeight ?? 0;
     return snapOffsets(parentH, sheetH, PEEK_VISIBLE);
+  };
+  const rest = () => {
+    const o = geometry();
+    return Math.min(free.current ?? o[snap], o.peek);
   };
   const place = (px: number, dragging: boolean) => {
     const el = root.current;
@@ -43,20 +49,21 @@ export function BottomSheet({
 
   useEffect(() => {
     const el = root.current;
-    place(geometry()[snap], false);
+    place(rest(), false);
     const parent = el?.parentElement;
     if (!parent || typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(() => {
-      place(geometry()[snap], false);
+      place(rest(), false);
     });
     ro.observe(parent);
     return () => {
       ro.disconnect();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- helpers only read refs and `snap`
   }, [snap]);
 
   const down = (e: PointerEvent<HTMLDivElement>) => {
-    drag.current = { y: e.clientY, t: e.timeStamp, start: geometry()[snap], active: false };
+    drag.current = { y: e.clientY, start: rest(), active: false };
   };
   const move = (e: PointerEvent<HTMLDivElement>) => {
     const d = drag.current;
@@ -76,15 +83,19 @@ export function BottomSheet({
     drag.current = null;
     if (!d?.active) return;
     const o = geometry();
-    const dy = e.clientY - d.y;
-    const dt = Math.max(1, e.timeStamp - d.t);
-    const target = nearestSnap(d.start + dy, dy / dt, o);
-    place(o[target], false);
+    const at = Math.min(o.peek, Math.max(0, d.start + (e.clientY - d.y)));
+    free.current = at;
+    place(at, false);
+    const target = nearestSnap(at, 0, o);
     if (target !== snap) onSnapChange(target);
   };
+  const toSnap = (s: Snap) => {
+    free.current = null;
+    onSnapChange(s);
+  };
   const key = (e: KeyboardEvent<HTMLButtonElement>) => {
-    if (e.key === "ArrowUp") onSnapChange(snap === "peek" ? "half" : "full");
-    else if (e.key === "ArrowDown") onSnapChange(snap === "full" ? "half" : "peek");
+    if (e.key === "ArrowUp") toSnap(snap === "peek" ? "half" : "full");
+    else if (e.key === "ArrowDown") toSnap(snap === "full" ? "half" : "peek");
     else return;
     e.preventDefault();
   };
@@ -112,7 +123,7 @@ export function BottomSheet({
           type="button"
           aria-label={`Resize ${title.toLowerCase()}`}
           onClick={() => {
-            onSnapChange(nextSnap(snap));
+            toSnap(nextSnap(snap));
           }}
           onKeyDown={key}
           className="mx-auto flex h-6 w-full items-center justify-center"

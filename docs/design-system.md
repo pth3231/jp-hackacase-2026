@@ -28,4 +28,4 @@ Button (primary / secondary / ghost / danger, md / lg, loading, disabled), IconB
 
 ## Known gaps
 
-The map is an SVG placeholder (swap in a real map behind the same marker/route API). Demo data is synthetic. Dropdown menus (the chip is only the trigger) and a dark theme are not built.
+The web map remains a non-interactive placeholder; native mobile Orders uses Google Maps with Google Routes road-following geometry. Google Maps SDK keys are supplied through local Expo build environment variables, while the server-only Google Routes key is configured separately. Do not fetch volunteer OpenStreetMap tiles or persist Google route content. Route history currently uses clearly labeled synthetic demo data. Dropdown menus (the chip is only the trigger) and a dark theme are not built.
