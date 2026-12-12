@@ -115,6 +115,19 @@
       "ProvisionIn": {
         "additionalProperties": false,
         "properties": {
+          "carrier": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Carrier"
+          },
           "display_name": {
             "maxLength": 100,
             "minLength": 1,
@@ -214,6 +227,19 @@
       "SignupIn": {
         "additionalProperties": false,
         "properties": {
+          "carrier": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Carrier"
+          },
           "display_name": {
             "maxLength": 100,
             "minLength": 1,
@@ -228,6 +254,15 @@
           "password": {
             "maxLength": 256,
             "title": "Password",
+            "type": "string"
+          },
+          "role": {
+            "default": "shipper",
+            "enum": [
+              "shipper",
+              "delivery"
+            ],
+            "title": "Role",
             "type": "string"
           }
         },
@@ -268,6 +303,17 @@
       },
       "UserOut": {
         "properties": {
+          "carrier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Carrier"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -311,6 +357,7 @@
           "email",
           "display_name",
           "role",
+          "carrier",
           "is_active",
           "created_at",
           "last_login_at"
@@ -427,6 +474,24 @@
     "/api/admin/metrics/auth": {
       "get": {
         "operationId": "auth_metrics_endpoint_api_admin_metrics_auth_get",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "kaeribin_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kaeribin Session"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -437,6 +502,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "security": [
@@ -492,6 +567,22 @@
               "title": "Offset",
               "type": "integer"
             }
+          },
+          {
+            "in": "cookie",
+            "name": "kaeribin_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kaeribin Session"
+            }
           }
         ],
         "responses": {
@@ -528,6 +619,24 @@
       },
       "post": {
         "operationId": "provision_user_api_admin_users_post",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "kaeribin_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kaeribin Session"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -583,6 +692,22 @@
               "format": "uuid",
               "title": "User Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "kaeribin_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kaeribin Session"
             }
           }
         ],
@@ -642,6 +767,22 @@
               "title": "User Id",
               "type": "string"
             }
+          },
+          {
+            "in": "cookie",
+            "name": "kaeribin_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kaeribin Session"
+            }
           }
         ],
         "requestBody": {
@@ -690,6 +831,24 @@
     "/api/auth/me": {
       "get": {
         "operationId": "me_api_auth_me_get",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "kaeribin_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kaeribin Session"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -700,6 +859,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "security": [
@@ -754,9 +923,24 @@
         ]
       }
     },
+    "/api/auth/signout": {
+      "post": {
+        "description": "Clears the cookie. Bearer tokens are stateless: the native apps just discard theirs.",
+        "operationId": "signout_api_auth_signout_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Signout",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/auth/signup": {
       "post": {
-        "description": "Public sign-up always creates a shipper. Other roles are provisioned by a super_admin.",
+        "description": "Public sign-up creates a shipper or (demo) a driver; ops roles come from a super_admin.",
         "operationId": "signup_api_auth_signup_post",
         "requestBody": {
           "content": {

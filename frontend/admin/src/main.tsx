@@ -3,15 +3,15 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 
 import "./index.css";
-import { App } from "./App";
+import { Root } from "./App";
 
-// shortcut: no OIDC session yet, so always unauthenticated; wire OIDC+MFA with the auth feature.
+// shortcut: email+password sign-in, no OIDC+MFA yet (CLAUDE.md target); swap Login for OIDC later.
 const root = document.getElementById("root");
 if (!root) throw new Error("#root missing");
 createRoot(root).render(
   <StrictMode>
     <BrowserRouter>
-      <App session={null} />
+      <Root />
     </BrowserRouter>
   </StrictMode>,
 );

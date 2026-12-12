@@ -22,6 +22,7 @@ class ProvisionIn(BaseModel):
     password: str = Field(max_length=256)
     display_name: DisplayName
     role: Role
+    carrier: str | None = Field(default=None, min_length=1, max_length=100)
 
 
 class RoleIn(BaseModel):
@@ -53,9 +54,14 @@ def provision_user(body: ProvisionIn, actor: SuperAdminUser, ctx: Ctx, session: 
             role=body.role,
             created_by=actor.id,
             event="user_provisioned",
+            carrier=body.carrier,
         )
     except PasswordPolicyError as e:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from e
+    except service.CarrierRequired as e:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "A driver needs a carrier"
+        ) from e
     except service.EmailTaken as e:
         raise HTTPException(status.HTTP_409_CONFLICT, "Could not create this account") from e
     session.commit()
@@ -94,6 +100,10 @@ def set_role(
         user = service.change_role(session, ctx, actor, user_id, body.role)
     except service.UserNotFound as e:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found") from e
+    except service.CarrierRequired as e:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "A driver needs a carrier"
+        ) from e
     except service.LastSuperAdmin as e:
         raise HTTPException(
             status.HTTP_409_CONFLICT, "At least one active super_admin is required"

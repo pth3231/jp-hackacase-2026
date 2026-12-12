@@ -20,6 +20,10 @@ class EmailTaken(Exception):
     pass
 
 
+class CarrierRequired(Exception):
+    pass
+
+
 class LastSuperAdmin(Exception):
     pass
 
@@ -37,6 +41,7 @@ class Context:
     clock: Callable[[], datetime]
     hasher: PasswordHasher
     tokens: TokenCodec
+    cookie_secure: bool = True
 
     @cached_property
     def dummy_hash(self) -> str:
@@ -47,6 +52,7 @@ class Context:
 def context_for(settings: Settings, clock: Callable[[], datetime] = _now) -> Context:
     return Context(
         clock=clock,
+        cookie_secure=settings.auth_cookie_secure,
         hasher=PasswordHasher(
             settings.auth_pepper.get_secret_value(),
             time_cost=settings.auth_argon_time_cost,
@@ -102,7 +108,10 @@ def create_user(
     role: Role,
     created_by: uuid.UUID | None = None,
     event: str | None = None,
+    carrier: str | None = None,
 ) -> User:
+    if role is Role.delivery and not carrier:
+        raise CarrierRequired
     email = normalize_email(email)
     validate_password(password, email)
     user = User(
@@ -111,6 +120,7 @@ def create_user(
         password_hash=ctx.hasher.hash(password),
         role=role,
         display_name=display_name.strip(),
+        carrier=carrier,
         is_active=True,
         failed_attempts=0,
         created_at=ctx.clock(),
@@ -171,6 +181,8 @@ def change_role(
     session: Session, ctx: Context, actor: User, user_id: uuid.UUID, role: Role
 ) -> User:
     user = _get(session, user_id)
+    if role is Role.delivery and not user.carrier:
+        raise CarrierRequired
     if user.role is Role.super_admin and role is not Role.super_admin and user.is_active:
         if _super_admin_count(session) <= 1:
             raise LastSuperAdmin

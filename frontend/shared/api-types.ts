@@ -107,6 +107,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/signout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Signout
+         * @description Clears the cookie. Bearer tokens are stateless: the native apps just discard theirs.
+         */
+        post: operations["signout_api_auth_signout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/signup": {
         parameters: {
             query?: never;
@@ -118,7 +138,7 @@ export interface paths {
         put?: never;
         /**
          * Signup
-         * @description Public sign-up always creates a shipper. Other roles are provisioned by a super_admin.
+         * @description Public sign-up creates a shipper or (demo) a driver; ops roles come from a super_admin.
          */
         post: operations["signup_api_auth_signup_post"];
         delete?: never;
@@ -190,6 +210,8 @@ export interface components {
         };
         /** ProvisionIn */
         ProvisionIn: {
+            /** Carrier */
+            carrier?: string | null;
             /** Display Name */
             display_name: string;
             /**
@@ -228,6 +250,8 @@ export interface components {
         };
         /** SignupIn */
         SignupIn: {
+            /** Carrier */
+            carrier?: string | null;
             /** Display Name */
             display_name: string;
             /**
@@ -237,6 +261,12 @@ export interface components {
             email: string;
             /** Password */
             password: string;
+            /**
+             * Role
+             * @default shipper
+             * @enum {string}
+             */
+            role: "shipper" | "delivery";
         };
         /** TokenOut */
         TokenOut: {
@@ -253,6 +283,8 @@ export interface components {
         };
         /** UserOut */
         UserOut: {
+            /** Carrier */
+            carrier: string | null;
             /**
              * Created At
              * Format: date-time
@@ -320,7 +352,9 @@ export interface operations {
             query?: never;
             header?: never;
             path?: never;
-            cookie?: never;
+            cookie?: {
+                kaeribin_session?: string | null;
+            };
         };
         requestBody?: never;
         responses: {
@@ -331,6 +365,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuthMetrics"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -344,7 +387,9 @@ export interface operations {
             };
             header?: never;
             path?: never;
-            cookie?: never;
+            cookie?: {
+                kaeribin_session?: string | null;
+            };
         };
         requestBody?: never;
         responses: {
@@ -373,7 +418,9 @@ export interface operations {
             query?: never;
             header?: never;
             path?: never;
-            cookie?: never;
+            cookie?: {
+                kaeribin_session?: string | null;
+            };
         };
         requestBody: {
             content: {
@@ -408,7 +455,9 @@ export interface operations {
             path: {
                 user_id: string;
             };
-            cookie?: never;
+            cookie?: {
+                kaeribin_session?: string | null;
+            };
         };
         requestBody: {
             content: {
@@ -443,7 +492,9 @@ export interface operations {
             path: {
                 user_id: string;
             };
-            cookie?: never;
+            cookie?: {
+                kaeribin_session?: string | null;
+            };
         };
         requestBody: {
             content: {
@@ -476,7 +527,9 @@ export interface operations {
             query?: never;
             header?: never;
             path?: never;
-            cookie?: never;
+            cookie?: {
+                kaeribin_session?: string | null;
+            };
         };
         requestBody?: never;
         responses: {
@@ -487,6 +540,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -521,6 +583,24 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    signout_api_auth_signout_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

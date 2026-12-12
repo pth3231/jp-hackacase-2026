@@ -28,4 +28,4 @@ Button (primary / secondary / ghost / danger, md / lg, loading, disabled), IconB
 
 ## Known gaps
 
-The map is an SVG placeholder (swap in a real map behind the same marker/route API). Demo data is synthetic. Dropdown menus (the chip is only the trigger) and a dark theme are not built.
+The web map is an SVG placeholder; the mobile route uses OpenStreetMap tiles with attribution and a seven-day cache age. `react-native-maps` does not expose a custom tile-request User-Agent, so production should use a policy-compliant tile provider or proxy. Demo data is synthetic. Dropdown menus (the chip is only the trigger) and a dark theme are not built.

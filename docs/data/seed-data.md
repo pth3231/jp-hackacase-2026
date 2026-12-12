@@ -40,7 +40,7 @@ Urban outbound legs 55–75% full, rural return legs 10–30% full (mirrors Exh.
 ## Accounts
 
 - Shippers: Okutama Sakura Pharmacy (anchor, chilled medicine, standing Mon/Wed/Fri), Hinohara co-op store (anchor groceries, standing Tue/Thu/Sat), Ome Kabe Farm (produce, uses return legs to Koto), Akiruno bakery, Koto online shop (urban SME sending to rural customers), **Tanaka Haru, 79, Okutama** (elder, sends a box to her son in Ota), **Tanaka Kenji, Ota** (son, proxy-books for his mother).
-- Drivers (`delivery` role): 3 truck drivers (Asagiri), 4 van drivers (Hakusan), each tied to a vehicle.
+- Drivers (`delivery` role): 25 per carrier, 50 total (Asagiri Transport, Hakusan Delivery), each tied to their carrier via `users.carrier`; seeded by `backend/scripts/seed_drivers.py` from `driver_names.py` (plausible Japanese names, not real people). Vehicle ties come with the vehicles model.
 - Admin: one each of `ops_viewer`, `ops_manager`, `super_admin`.
 
 ## Economics shown in admin

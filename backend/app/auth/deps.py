@@ -2,7 +2,7 @@ from collections.abc import Callable
 from functools import lru_cache
 from typing import Annotated
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Cookie, Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.orm import Session as SqlSession
@@ -14,6 +14,7 @@ from app.domain.roles import ADMIN_ROLES, Role
 from app.models import User
 
 _bearer = HTTPBearer(auto_error=False)
+SESSION_COOKIE = "kaeribin_session"
 
 
 def _unauthorized() -> HTTPException:
@@ -46,11 +47,13 @@ def current_user(
     creds: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
     ctx: Ctx,
     session: Session,
+    cookie: Annotated[str | None, Cookie(alias=SESSION_COOKIE)] = None,
 ) -> User:
     """Deny by default. The role is read from the DB each request, so role changes apply at once."""
-    if creds is None:
+    token = creds.credentials if creds is not None else cookie
+    if token is None:
         raise _unauthorized()
-    user_id = ctx.tokens.decode(creds.credentials)
+    user_id = ctx.tokens.decode(token)
     if user_id is None:
         raise _unauthorized()
     user = session.execute(select(User).where(User.id == user_id)).scalar_one_or_none()

@@ -11,6 +11,7 @@ NEW = {
     "password": PASSWORD,
     "display_name": "D1",
     "role": "delivery",
+    "carrier": "Hakusan Delivery",
 }
 ADMINS = [Role.ops_viewer, Role.ops_manager, Role.super_admin]
 NON_ADMINS = [Role.shipper, Role.delivery]
@@ -51,7 +52,7 @@ async def test_changing_roles_and_activation_is_super_admin_only(
     tid = next(u["id"] for u in target["items"] if u["email"] == "target@example.com")
     expected = 200 if role is Role.super_admin else (401 if role is None else 403)
     assert (
-        await status_for(env, role, "PATCH", f"{USERS}/{tid}/role", json={"role": "delivery"})
+        await status_for(env, role, "PATCH", f"{USERS}/{tid}/role", json={"role": "ops_viewer"})
         == expected
     )
     assert (
@@ -130,3 +131,21 @@ async def test_user_list_filters_by_role_and_paginates(env: Env) -> None:
     assert data["total"] == 3 and len(data["items"]) == 2
     assert all(u["role"] == "delivery" for u in data["items"])
     assert "password_hash" not in r.text
+
+
+async def test_provisioning_a_driver_without_a_carrier_is_rejected(env: Env) -> None:
+    _, token = await env.make_user(Role.super_admin)
+    bad = {k: v for k, v in NEW.items() if k != "carrier"}
+    r = await env.client.post(USERS, json=bad, headers=bearer(token))
+    assert r.status_code == 422
+
+
+async def test_changing_a_carrierless_user_to_driver_is_rejected(env: Env) -> None:
+    _, token = await env.make_user(Role.super_admin)
+    shipper_email, _ = await env.make_user(Role.shipper)
+    users = (await env.client.get(USERS, headers=bearer(token))).json()["items"]
+    uid = next(u["id"] for u in users if u["email"] == shipper_email)
+    r = await env.client.patch(
+        f"{USERS}/{uid}/role", json={"role": "delivery"}, headers=bearer(token)
+    )
+    assert r.status_code == 422
