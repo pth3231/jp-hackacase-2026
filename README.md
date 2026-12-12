@@ -1,6 +1,6 @@
-# jp-hackacase-2026
+# kaeribin
 
-Prototype for **NextGen Hackacase 2026, Case 03 "The Last Mile"** (Kitamae Mobility Ventures' Last Mile Founders Call). The case, its companies and people are fictional; figures marked "case estimate" are fictional assumptions. Rules for contributors and agents: [CONVENTION.md](CONVENTION.md) (process) and [CLAUDE.md](CLAUDE.md) (engineering, TDD, commands).
+**kaeribin** (帰り便, "return trip") is our prototype for **NextGen Hackacase 2026, Case 03 "The Last Mile"** (Kitamae Mobility Ventures' Last Mile Founders Call). The case, its companies and people are fictional; figures marked "case estimate" are fictional assumptions. Rules for contributors and agents: [CONVENTION.md](CONVENTION.md) (process) and [CLAUDE.md](CLAUDE.md) (engineering, TDD, commands).
 
 ## Context
 
