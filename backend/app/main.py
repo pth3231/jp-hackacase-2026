@@ -1,8 +1,7 @@
 from fastapi import FastAPI
 
-app = FastAPI(title="kaeribin API")
+from app.api.router import router
+from app.core.config import settings
 
-
-@app.get("/health")
-async def health() -> dict[str, str]:
-    return {"status": "ok"}
+app = FastAPI(title=settings.app_name)
+app.include_router(router)
