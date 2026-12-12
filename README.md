@@ -73,6 +73,16 @@ Owning vehicles, passenger mobility, real payments (mocked), planning the Asagir
 See the table in [CLAUDE.md](CLAUDE.md#commands). Quick start:
 
 ```bash
+scripts/setup.sh                                 # once: .env, services, all dependencies, hooks
+scripts/run.sh                                   # backend :8000, admin :5173, shipper app :5174
+scripts/run.sh mobile                            # driver app (Expo)
+scripts/test.sh [--fast]                         # lint + types + tests, e2e last
+scripts/build.sh                                 # contract + production bundles
+```
+
+Or by hand:
+
+```bash
 cp .env.example .env && docker compose up -d     # PostgreSQL + S3 emulator
 cd backend && uv sync && uv run pytest           # all backend tests (needs Docker)
 cd frontend/admin && npm ci && npm test          # same for frontend/LINE, frontend/mobile
