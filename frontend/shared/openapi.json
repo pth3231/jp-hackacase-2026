@@ -1003,9 +1003,9 @@
         ]
       }
     },
-    "/api/maps/routes/kanazawa-demo": {
+    "/api/maps/routes/okutama-demo": {
       "get": {
-        "operationId": "kanazawa_demo_route_api_maps_routes_kanazawa_demo_get",
+        "operationId": "okutama_demo_route_api_maps_routes_okutama_demo_get",
         "parameters": [
           {
             "in": "cookie",
@@ -1051,7 +1051,7 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Kanazawa Demo Route",
+        "summary": "Okutama Demo Route",
         "tags": [
           "maps"
         ]

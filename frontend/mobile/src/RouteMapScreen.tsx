@@ -16,7 +16,7 @@ import { MapPin, Package, Route } from "lucide-react-native";
 
 import type { Order } from "../../shared/shipment";
 import type { Session } from "./api";
-import { fetchKanazawaRoute } from "./api";
+import { fetchDemoRoute } from "./api";
 import { decodeGooglePolyline } from "./google-polyline";
 import {
   color,
@@ -42,10 +42,10 @@ import {
 import { ChipRow, EmptyState, FilterChip, ListRow, SearchInput } from "./ui";
 
 const stops: readonly MapStop[] = [
-  { name: "Kanazawa Hub", coordinate: { latitude: 36.5781, longitude: 136.6488 } },
-  { name: "Hakusan Pickup Spot", coordinate: { latitude: 36.5308, longitude: 136.5656 } },
-  { name: "Nonoichi Locker", coordinate: { latitude: 36.5197, longitude: 136.6093 } },
-  { name: "Tsurugi Depot", coordinate: { latitude: 36.4504, longitude: 136.6272 } },
+  { name: "Shin-Kiba Cross-dock", coordinate: { latitude: 35.645, longitude: 139.826 } },
+  { name: "Tachikawa Hub", coordinate: { latitude: 35.697, longitude: 139.414 } },
+  { name: "Ome Base", coordinate: { latitude: 35.788, longitude: 139.276 } },
+  { name: "Okutama Depot", coordinate: { latitude: 35.809, longitude: 139.097 } },
 ];
 
 function formatDuration(value: string): string {
@@ -96,7 +96,7 @@ export function RouteMapScreen({
   useEffect(() => {
     if (Platform.OS === "web") return;
     let mounted = true;
-    fetchKanazawaRoute(apiUrl, session.token)
+    fetchDemoRoute(apiUrl, session.token)
       .then((result) => {
         const coordinates = decodeGooglePolyline(result.encoded_polyline);
         if (!mounted) return;

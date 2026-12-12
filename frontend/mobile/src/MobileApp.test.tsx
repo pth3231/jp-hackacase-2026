@@ -59,7 +59,7 @@ describe("sign up first (same screen as the web app)", () => {
     await fill("Name", "Aiko Sato");
     await fillCredentials();
     await press("button", "Create account");
-    expect(await screen.findByText("KB-2041 · Hakusan Pickup Spot")).toBeTruthy();
+    expect(await screen.findByText("KB-2041 · Tachikawa Hub")).toBeTruthy();
     expect(lastUrl()).toBe("http://api.test/api/auth/signup");
     expect(lastBody()).toEqual({
       role: "shipper",
@@ -78,7 +78,7 @@ describe("sign up first (same screen as the web app)", () => {
     await fill("Name", "Aiko Sato");
     await fillCredentials();
     await press("button", "Create account");
-    await screen.findByText("KB-2041 · Hakusan Pickup Spot");
+    await screen.findByText("KB-2041 · Tachikawa Hub");
     expect(lastBody()).toMatchObject({ role: "delivery", carrier: "Hakusan Delivery" });
   });
 
@@ -101,7 +101,7 @@ describe("sign up first (same screen as the web app)", () => {
     await fill("Name", "Aiko Sato");
     await fillCredentials();
     await press("button", "Create account");
-    await screen.findByText("KB-2041 · Hakusan Pickup Spot");
+    await screen.findByText("KB-2041 · Tachikawa Hub");
     expect(lastBody()).not.toHaveProperty("carrier");
   });
 
@@ -128,7 +128,7 @@ describe("sign in", () => {
     expect(screen.queryByRole("radio", { name: "Driver" })).toBeNull();
     await fillCredentials();
     await press("button", "Sign in");
-    await screen.findByText("KB-2041 · Hakusan Pickup Spot");
+    await screen.findByText("KB-2041 · Tachikawa Hub");
     expect(lastUrl()).toBe("http://api.test/api/auth/signin");
     expect(lastBody()).toEqual({ email: "aiko@example.com", password: "correct horse battery" });
   });
@@ -180,7 +180,7 @@ describe("an unreachable server", () => {
   test("the button is busy and disabled while the request is in flight", async () => {
     let finish: (r: Response) => void = () => undefined;
     fetchMock.mockImplementation((url: string) =>
-      url.endsWith("/api/maps/routes/kanazawa-demo")
+      url.endsWith("/api/maps/routes/okutama-demo")
         ? reply(200, routeGeometry)
         : new Promise<Response>((resolve) => (finish = resolve)),
     );
@@ -193,14 +193,14 @@ describe("an unreachable server", () => {
     await act(async () => {
       finish(new Response(JSON.stringify(account("shipper")), { status: 201 }));
     });
-    expect(await screen.findByText("KB-2041 · Hakusan Pickup Spot")).toBeTruthy();
+    expect(await screen.findByText("KB-2041 · Tachikawa Hub")).toBeTruthy();
   });
 });
 
 describe("signed in (same shell as the web app)", () => {
   async function signedIn(role = "shipper", carrier: string | null = null) {
     fetchMock.mockImplementation((url: string) =>
-      url.endsWith("/api/maps/routes/kanazawa-demo")
+      url.endsWith("/api/maps/routes/okutama-demo")
         ? reply(200, routeGeometry)
         : reply(200, account(role, carrier)),
     );
@@ -208,7 +208,7 @@ describe("signed in (same shell as the web app)", () => {
     await press("button", "I already have an account");
     await fillCredentials();
     await press("button", "Sign in");
-    await screen.findByText("KB-2041 · Hakusan Pickup Spot");
+    await screen.findByText("KB-2041 · Tachikawa Hub");
   }
 
   test("Orders lists the demo orders and the tab bar has the four web tabs", async () => {
@@ -223,9 +223,9 @@ describe("signed in (same shell as the web app)", () => {
 
   test("search narrows the list and an empty result says so", async () => {
     await signedIn();
-    await fireEvent.changeText(screen.getByLabelText("Search orders"), "tsurugi");
+    await fireEvent.changeText(screen.getByLabelText("Search orders"), "okutama");
     expect(screen.getByText(/1 shown/)).toBeTruthy();
-    expect(screen.queryByText("KB-2041 · Hakusan Pickup Spot")).toBeNull();
+    expect(screen.queryByText("KB-2041 · Tachikawa Hub")).toBeNull();
     await fireEvent.changeText(screen.getByLabelText("Search orders"), "zzz");
     expect(screen.getByText("No orders match")).toBeTruthy();
   });
@@ -243,8 +243,8 @@ describe("signed in (same shell as the web app)", () => {
     await signedIn("delivery", "Hakusan Delivery");
     await fireEvent.press(screen.getByRole("button", { name: /KB-2041/ }));
     expect(screen.getByRole("header", { name: "KB-2041" })).toBeTruthy();
-    expect(screen.getByText("From Kanazawa Hub")).toBeTruthy();
-    expect(screen.getByText("12.4 km")).toBeTruthy();
+    expect(screen.getByText("From Shin-Kiba Cross-dock")).toBeTruthy();
+    expect(screen.getByText("49.5 km")).toBeTruthy();
     expect(screen.getByText("¥8,500")).toBeTruthy();
     await press("button", "Picked up");
     expect(await screen.findByRole("status")).toHaveTextContent("Marked as picked up");
@@ -278,12 +278,12 @@ describe("signed in (same shell as the web app)", () => {
     expect(screen.getByText("Orders map")).toBeTruthy();
     expect(screen.getByTestId("route-map")).toBeTruthy();
     expect(screen.getByText("21.3 km · 20 min")).toBeTruthy();
-    expect(screen.getByText("KB-2041 · Hakusan Pickup Spot")).toBeTruthy();
+    expect(screen.getByText("KB-2041 · Tachikawa Hub")).toBeTruthy();
     expect(screen.getByRole("adjustable", { name: "Drag order panel to resize" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Hide orders|Expand order panel/ })).toBeNull();
     expect(screen.queryByText(/OpenStreetMap/)).toBeNull();
     expect(fetchMock).toHaveBeenCalledWith(
-      "http://api.test/api/maps/routes/kanazawa-demo",
+      "http://api.test/api/maps/routes/okutama-demo",
       expect.objectContaining({ headers: { Authorization: "Bearer tok" } }),
     );
 
@@ -294,12 +294,12 @@ describe("signed in (same shell as the web app)", () => {
     expect(screen.getByRole("radio", { name: "Finished" })).toBeTruthy();
     await press("radio", "Finished");
     expect(screen.getByText(/finished routes/)).toBeTruthy();
-    expect(screen.getByText("Nonoichi · Return run")).toBeTruthy();
+    expect(screen.getByText("Ome · Return run")).toBeTruthy();
   });
 
   test("shows Google Routes configuration errors instead of drawing a fallback line", async () => {
     fetchMock.mockImplementation((url: string) =>
-      url.endsWith("/api/maps/routes/kanazawa-demo")
+      url.endsWith("/api/maps/routes/okutama-demo")
         ? reply(503, { detail: "Google Routes is not configured" })
         : reply(200, account("shipper")),
     );
@@ -337,5 +337,5 @@ test("still works when Reduce Motion is on", async () => {
   await fill("Name", "Aiko Sato");
   await fillCredentials();
   await press("button", "Create account");
-  expect(await screen.findByText("KB-2041 · Hakusan Pickup Spot")).toBeTruthy();
+  expect(await screen.findByText("KB-2041 · Tachikawa Hub")).toBeTruthy();
 });
