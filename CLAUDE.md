@@ -20,6 +20,8 @@ Backend modules follow the architecture diagram: auth, route & schedule, booking
 
 ## Commands
 
+Prefer the scripts (work from any directory): `scripts/setup.sh` (once), `scripts/test.sh [--fast] [backend|admin|LINE|mobile|e2e]`, `scripts/build.sh`, `scripts/run.sh [backend admin LINE]` or `scripts/run.sh mobile`. Per-app commands below.
+
 Local services: `docker compose up -d` (PostgreSQL 16, S3 emulator `adobe/s3mock`; MinIO images are no longer pullable). Env vars: copy `.env.example` to `.env`.
 
 | Where | Install | Test | Single test | Lint / types |
