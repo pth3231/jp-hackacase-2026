@@ -87,14 +87,14 @@ function isRouteGeometry(body: unknown): body is RouteGeometry {
   );
 }
 
-export async function fetchKanazawaRoute(apiUrl: string, token: string): Promise<RouteGeometry> {
+export async function fetchDemoRoute(apiUrl: string, token: string): Promise<RouteGeometry> {
   let res: Response;
   const ctl = new AbortController();
   const timer = setTimeout(() => {
     ctl.abort();
   }, DEFAULT_TIMEOUT_MS);
   try {
-    res = await fetch(`${apiUrl}/api/maps/routes/kanazawa-demo`, {
+    res = await fetch(`${apiUrl}/api/maps/routes/okutama-demo`, {
       headers: { Authorization: `Bearer ${token}` },
       signal: ctl.signal,
     });

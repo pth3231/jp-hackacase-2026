@@ -147,15 +147,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/maps/routes/kanazawa-demo": {
+    "/api/maps/routes/okutama-demo": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Kanazawa Demo Route */
-        get: operations["kanazawa_demo_route_api_maps_routes_kanazawa_demo_get"];
+        /** Okutama Demo Route */
+        get: operations["okutama_demo_route_api_maps_routes_okutama_demo_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -663,7 +663,7 @@ export interface operations {
             };
         };
     };
-    kanazawa_demo_route_api_maps_routes_kanazawa_demo_get: {
+    okutama_demo_route_api_maps_routes_okutama_demo_get: {
         parameters: {
             query?: never;
             header?: never;

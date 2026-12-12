@@ -9,15 +9,19 @@ from tests.api.conftest import Env, bearer
 
 
 async def test_route_geometry_requires_authentication(env: Env) -> None:
-    response = await env.client.get("/api/maps/routes/kanazawa-demo")
+    response = await env.client.get("/api/maps/routes/okutama-demo")
 
     assert response.status_code == 401
 
 
-async def test_route_geometry_requires_google_configuration(env: Env) -> None:
+async def test_route_geometry_requires_google_configuration(
+    env: Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A developer's .env may hold a real key; this test must not depend on it.
+    monkeypatch.setattr(settings, "google_routes_api_key", SecretStr(""))
     _, token = await env.make_user(role=Role.delivery)
 
-    response = await env.client.get("/api/maps/routes/kanazawa-demo", headers=bearer(token))
+    response = await env.client.get("/api/maps/routes/okutama-demo", headers=bearer(token))
 
     assert response.status_code == 503
     assert response.json() == {"detail": "Google Routes is not configured"}
@@ -58,7 +62,7 @@ async def test_route_geometry_uses_google_road_geometry(
         )
 
     monkeypatch.setattr(httpx.AsyncClient, "post", google_response)
-    response = await env.client.get("/api/maps/routes/kanazawa-demo", headers=bearer(token))
+    response = await env.client.get("/api/maps/routes/okutama-demo", headers=bearer(token))
 
     assert response.status_code == 200
     assert response.json() == {
@@ -82,7 +86,7 @@ async def test_route_geometry_does_not_fall_back_when_google_fails(
         return httpx.Response(429, json={"error": "quota exceeded"})
 
     monkeypatch.setattr(httpx.AsyncClient, "post", google_failure)
-    response = await env.client.get("/api/maps/routes/kanazawa-demo", headers=bearer(token))
+    response = await env.client.get("/api/maps/routes/okutama-demo", headers=bearer(token))
 
     assert response.status_code == 502
     assert response.json() == {"detail": "Google Routes could not calculate this route."}

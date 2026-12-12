@@ -16,17 +16,17 @@ GOOGLE_ROUTES_FIELD_MASK = "routes.distanceMeters,routes.duration,routes.polylin
 
 
 class DemoStop(StrEnum):
-    KANAZAWA_HUB = "kanazawa_hub"
-    HAKUSAN_PICKUP_SPOT = "hakusan_pickup_spot"
-    NONOICHI_LOCKER = "nonoichi_locker"
-    TSURUGI_DEPOT = "tsurugi_depot"
+    SHINKIBA_CROSSDOCK = "shinkiba_crossdock"
+    TACHIKAWA_HUB = "tachikawa_hub"
+    OME_BASE = "ome_base"
+    OKUTAMA_DEPOT = "okutama_depot"
 
 
 _DEMO_STOPS: Mapping[DemoStop, tuple[float, float]] = {
-    DemoStop.KANAZAWA_HUB: (36.5781, 136.6488),
-    DemoStop.HAKUSAN_PICKUP_SPOT: (36.5308, 136.5656),
-    DemoStop.NONOICHI_LOCKER: (36.5197, 136.6093),
-    DemoStop.TSURUGI_DEPOT: (36.4504, 136.6272),
+    DemoStop.SHINKIBA_CROSSDOCK: (35.645, 139.826),
+    DemoStop.TACHIKAWA_HUB: (35.697, 139.414),
+    DemoStop.OME_BASE: (35.788, 139.276),
+    DemoStop.OKUTAMA_DEPOT: (35.809, 139.097),
 }
 
 
@@ -83,10 +83,10 @@ def _waypoint(stop: DemoStop) -> dict[str, object]:
 
 async def _request_route(api_key: str) -> RouteGeometryOut:
     stops = [
-        DemoStop.KANAZAWA_HUB,
-        DemoStop.HAKUSAN_PICKUP_SPOT,
-        DemoStop.NONOICHI_LOCKER,
-        DemoStop.TSURUGI_DEPOT,
+        DemoStop.SHINKIBA_CROSSDOCK,
+        DemoStop.TACHIKAWA_HUB,
+        DemoStop.OME_BASE,
+        DemoStop.OKUTAMA_DEPOT,
     ]
     request: dict[str, object] = {
         "origin": _waypoint(stops[0]),
@@ -148,6 +148,6 @@ async def _request_route(api_key: str) -> RouteGeometryOut:
     )
 
 
-@router.get("/routes/kanazawa-demo", response_model=RouteGeometryOut)
-async def kanazawa_demo_route(_: CurrentUser, api_key: GoogleRoutesApiKey) -> RouteGeometryOut:
+@router.get("/routes/okutama-demo", response_model=RouteGeometryOut)
+async def okutama_demo_route(_: CurrentUser, api_key: GoogleRoutesApiKey) -> RouteGeometryOut:
     return await _request_route(api_key)
