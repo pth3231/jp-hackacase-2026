@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 
-app = FastAPI(title="Last Mile API")
+app = FastAPI(title="kaeribin API")
 
 
 @app.get("/health")

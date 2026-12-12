@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Hackathon project (2-day build, 4 members): an asset-light logistics platform that sells truck/van space on published routes, both directions. Context and glossary: `README.md`. Git/issue/PR/docs process: `CONVENTION.md` (read it before any git action; never edit it, propose changes via an issue). Stacked branches (cut from an unmerged work branch) merge strictly base-first; declare the stack in the issue and PR; never merge out of order. `AGENTS.md` points here, so Claude and Codex share these rules.
+**kaeribin**, a hackathon project (2-day build, 4 members): an asset-light logistics platform that sells truck/van space on published routes, both directions. Context and glossary: `README.md`. Git/issue/PR/docs process: `CONVENTION.md` (read it before any git action; never edit it, propose changes via an issue). Stacked branches (cut from an unmerged work branch) merge strictly base-first; declare the stack in the issue and PR; never merge out of order. `AGENTS.md` points here, so Claude and Codex share these rules.
 
 ## Layout
 

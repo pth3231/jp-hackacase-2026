@@ -952,7 +952,7 @@ wheels = [
 ]
 
 [[package]]
-name = "lastmile-api"
+name = "kaeribin-api"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
