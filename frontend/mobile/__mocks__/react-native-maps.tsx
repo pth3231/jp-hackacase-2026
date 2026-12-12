@@ -12,7 +12,3 @@ export function Marker() {
 export function Polyline() {
   return null;
 }
-
-export function UrlTile() {
-  return null;
-}

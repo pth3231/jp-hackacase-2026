@@ -25,6 +25,20 @@ fi
 
 if [ "${1:-}" = "mobile" ]; then
   cd "$ROOT/frontend/mobile"
+  if [ -f "$ROOT/.env" ]; then
+    while IFS= read -r entry; do
+      case "$entry" in
+        GOOGLE_MAPS_ANDROID_API_KEY=*)
+          [ -n "${GOOGLE_MAPS_ANDROID_API_KEY:-}" ] ||
+            export "GOOGLE_MAPS_ANDROID_API_KEY=${entry#*=}"
+          ;;
+        GOOGLE_MAPS_IOS_API_KEY=*)
+          [ -n "${GOOGLE_MAPS_IOS_API_KEY:-}" ] ||
+            export "GOOGLE_MAPS_IOS_API_KEY=${entry#*=}"
+          ;;
+      esac
+    done <"$ROOT/.env"
+  fi
   if [ "$(uname -s)" = "Linux" ] && [ -f /usr/share/glib-2.0/schemas/gschemas.compiled ]; then
     export GSETTINGS_SCHEMA_DIR=/usr/share/glib-2.0/schemas
   fi

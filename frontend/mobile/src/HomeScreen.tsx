@@ -6,8 +6,8 @@ import { Package, Route, User, Wallet } from "lucide-react-native";
 import { orders, type Order } from "../../shared/shipment";
 import type { Session } from "./api";
 import { DetailScreen } from "./DetailScreen";
-import { OrdersScreen } from "./OrdersScreen";
 import { RouteMapScreen } from "./RouteMapScreen";
+import { RouteManagementScreen } from "./RouteManagementScreen";
 import { color, size, space, type, weight } from "./theme";
 import { Button, EmptyState, TabBar, Toast, useToast, type TabSpec } from "./ui";
 
@@ -36,13 +36,21 @@ function Profile({ session, onSignOut }: { session: Session; onSignOut: () => vo
 }
 
 /** The signed-in shell, as on the web: a body per tab, the tab bar, and the toast. */
-export function HomeScreen({ session, onSignOut }: { session: Session; onSignOut: () => void }) {
+export function HomeScreen({
+  apiUrl,
+  session,
+  onSignOut,
+}: {
+  apiUrl: string;
+  session: Session;
+  onSignOut: () => void;
+}) {
   const [tab, setTab] = useState("orders");
   const [open, setOpen] = useState<Order | null>(null);
   const { toast, show } = useToast();
 
   const body = (() => {
-    if ((tab === "orders" || tab === "route") && open)
+    if (tab === "orders" && open)
       return (
         <DetailScreen
           order={open}
@@ -54,8 +62,9 @@ export function HomeScreen({ session, onSignOut }: { session: Session; onSignOut
           }}
         />
       );
-    if (tab === "orders") return <OrdersScreen orders={orders} onOpen={setOpen} />;
-    if (tab === "route") return <RouteMapScreen orders={orders} onOpen={setOpen} />;
+    if (tab === "orders")
+      return <RouteMapScreen apiUrl={apiUrl} session={session} orders={orders} onOpen={setOpen} />;
+    if (tab === "route") return <RouteManagementScreen />;
     if (tab === "profile") return <Profile session={session} onSignOut={onSignOut} />;
     return (
       <View style={styles.fill}>

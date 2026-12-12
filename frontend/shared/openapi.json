@@ -181,6 +181,29 @@
         "title": "RoleIn",
         "type": "object"
       },
+      "RouteGeometryOut": {
+        "properties": {
+          "distance_meters": {
+            "title": "Distance Meters",
+            "type": "integer"
+          },
+          "duration": {
+            "title": "Duration",
+            "type": "string"
+          },
+          "encoded_polyline": {
+            "title": "Encoded Polyline",
+            "type": "string"
+          }
+        },
+        "required": [
+          "encoded_polyline",
+          "distance_meters",
+          "duration"
+        ],
+        "title": "RouteGeometryOut",
+        "type": "object"
+      },
       "SigninCounts": {
         "properties": {
           "failed": {
@@ -977,6 +1000,60 @@
         "summary": "Signup",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/maps/routes/kanazawa-demo": {
+      "get": {
+        "operationId": "kanazawa_demo_route_api_maps_routes_kanazawa_demo_get",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "kaeribin_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kaeribin Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RouteGeometryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Kanazawa Demo Route",
+        "tags": [
+          "maps"
         ]
       }
     },

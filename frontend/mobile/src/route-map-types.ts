@@ -12,4 +12,5 @@ export type RouteMapCanvasProps = {
   stops: readonly MapStop[];
   activeRoute: readonly MapCoordinate[];
   onSelectStop: (name: string) => void;
+  mapPaddingBottom?: number;
 };

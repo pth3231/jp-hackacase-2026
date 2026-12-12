@@ -18,13 +18,20 @@ beforeEach(() => {
 
 const reply = (status: number, body: unknown) =>
   Promise.resolve(new Response(JSON.stringify(body), { status }));
+const routeGeometry = {
+  encoded_polyline: "_p~iF~ps|U_ulLnnqC_mqNvxq`@",
+  distance_meters: 21_300,
+  duration: "1200s",
+};
 const account = (role: string, carrier: string | null = null) => ({
   access_token: "tok",
   expires_in: 1800,
   user: { display_name: "Aiko Sato", email: "aiko@example.com", role, carrier },
 });
-const lastBody = () => JSON.parse((fetchMock.mock.calls.at(-1)?.[1] as RequestInit).body as string);
-const lastUrl = () => fetchMock.mock.calls.at(-1)?.[0] as string;
+const authCalls = () =>
+  fetchMock.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === "POST");
+const lastBody = () => JSON.parse((authCalls().at(-1)?.[1] as RequestInit).body as string);
+const lastUrl = () => authCalls().at(-1)?.[0] as string;
 
 async function fill(label: string, value: string) {
   await fireEvent.changeText(screen.getByLabelText(label), value);
@@ -172,7 +179,11 @@ describe("an unreachable server", () => {
 
   test("the button is busy and disabled while the request is in flight", async () => {
     let finish: (r: Response) => void = () => undefined;
-    fetchMock.mockImplementation(() => new Promise<Response>((r) => (finish = r)));
+    fetchMock.mockImplementation((url: string) =>
+      url.endsWith("/api/maps/routes/kanazawa-demo")
+        ? reply(200, routeGeometry)
+        : new Promise<Response>((resolve) => (finish = resolve)),
+    );
     await render(<MobileApp apiUrl="http://api.test" />);
     await fill("Name", "Aiko Sato");
     await fillCredentials();
@@ -188,7 +199,11 @@ describe("an unreachable server", () => {
 
 describe("signed in (same shell as the web app)", () => {
   async function signedIn(role = "shipper", carrier: string | null = null) {
-    fetchMock.mockImplementation(() => reply(200, account(role, carrier)));
+    fetchMock.mockImplementation((url: string) =>
+      url.endsWith("/api/maps/routes/kanazawa-demo")
+        ? reply(200, routeGeometry)
+        : reply(200, account(role, carrier)),
+    );
     await render(<MobileApp apiUrl="http://api.test" />);
     await press("button", "I already have an account");
     await fillCredentials();
@@ -198,7 +213,7 @@ describe("signed in (same shell as the web app)", () => {
 
   test("Orders lists the demo orders and the tab bar has the four web tabs", async () => {
     await signedIn();
-    expect(screen.getByText("4 shown")).toBeTruthy();
+    expect(screen.getByText(/4 shown/)).toBeTruthy();
     for (const t of ["Orders", "Route", "Earnings", "Profile"])
       expect(screen.getByRole("tab", { name: t })).toBeTruthy();
     expect(screen.getByRole("tab", { name: "Orders" }).props.accessibilityState).toMatchObject({
@@ -209,7 +224,7 @@ describe("signed in (same shell as the web app)", () => {
   test("search narrows the list and an empty result says so", async () => {
     await signedIn();
     await fireEvent.changeText(screen.getByLabelText("Search orders"), "tsurugi");
-    expect(screen.getByText("1 shown")).toBeTruthy();
+    expect(screen.getByText(/1 shown/)).toBeTruthy();
     expect(screen.queryByText("KB-2041 · Hakusan Pickup Spot")).toBeNull();
     await fireEvent.changeText(screen.getByLabelText("Search orders"), "zzz");
     expect(screen.getByText("No orders match")).toBeTruthy();
@@ -218,10 +233,10 @@ describe("signed in (same shell as the web app)", () => {
   test("the Active filter hides delivered orders", async () => {
     await signedIn();
     await fireEvent.press(screen.getByRole("button", { name: "Active" }));
-    expect(screen.getByText("3 shown")).toBeTruthy();
+    expect(screen.getByText(/3 shown/)).toBeTruthy();
     expect(screen.queryByText(/KB-2043/)).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "All" }));
-    expect(screen.getByText("4 shown")).toBeTruthy();
+    expect(screen.getByText(/4 shown/)).toBeTruthy();
   });
 
   test("an order opens, the driver action advances it, and a delivered order cannot go back", async () => {
@@ -255,22 +270,47 @@ describe("signed in (same shell as the web app)", () => {
       disabled: true,
     });
     await press("button", "Back to orders");
-    expect(screen.getByText("4 shown")).toBeTruthy();
+    expect(screen.getByText(/4 shown/)).toBeTruthy();
   });
 
-  test("Route shows the map and an order panel that can be hidden and reopened", async () => {
+  test("Orders owns the Google road map and uses only a draggable order panel", async () => {
     await signedIn();
-    await press("tab", "Route");
-    expect(screen.getByText("Kanazawa route")).toBeTruthy();
+    expect(screen.getByText("Orders map")).toBeTruthy();
     expect(screen.getByTestId("route-map")).toBeTruthy();
-    expect(screen.getByText("© OpenStreetMap contributors")).toBeTruthy();
-    expect(screen.getByText("KB-2041")).toBeTruthy();
-    await press("button", "Expand order panel");
-    expect(screen.getByRole("button", { name: "Collapse order panel" })).toBeTruthy();
-    await press("button", "Hide orders");
-    expect(screen.getByRole("button", { name: "Show orders" })).toBeTruthy();
-    await press("button", "Show orders");
-    expect(screen.getByRole("button", { name: "Hide orders" })).toBeTruthy();
+    expect(screen.getByText("21.3 km · 20 min")).toBeTruthy();
+    expect(screen.getByText("KB-2041 · Hakusan Pickup Spot")).toBeTruthy();
+    expect(screen.getByRole("adjustable", { name: "Drag order panel to resize" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Hide orders|Expand order panel/ })).toBeNull();
+    expect(screen.queryByText(/OpenStreetMap/)).toBeNull();
+    expect(fetchMock).toHaveBeenCalledWith(
+      "http://api.test/api/maps/routes/kanazawa-demo",
+      expect.objectContaining({ headers: { Authorization: "Bearer tok" } }),
+    );
+
+    await press("tab", "Route");
+    expect(screen.getByText("Route history")).toBeTruthy();
+    expect(screen.queryByTestId("route-map")).toBeNull();
+    expect(screen.getByRole("radio", { name: "Open" })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "Finished" })).toBeTruthy();
+    await press("radio", "Finished");
+    expect(screen.getByText(/finished routes/)).toBeTruthy();
+    expect(screen.getByText("Nonoichi · Return run")).toBeTruthy();
+  });
+
+  test("shows Google Routes configuration errors instead of drawing a fallback line", async () => {
+    fetchMock.mockImplementation((url: string) =>
+      url.endsWith("/api/maps/routes/kanazawa-demo")
+        ? reply(503, { detail: "Google Routes is not configured" })
+        : reply(200, account("shipper")),
+    );
+    await render(<MobileApp apiUrl="http://api.test" />);
+    await press("button", "I already have an account");
+    await fillCredentials();
+    await press("button", "Sign in");
+
+    expect(
+      await screen.findByText("Road route unavailable: Google Routes is not configured"),
+    ).toBeTruthy();
   });
 
   test("Earnings remains an honest placeholder", async () => {

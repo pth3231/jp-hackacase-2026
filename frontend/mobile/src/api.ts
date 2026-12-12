@@ -1,6 +1,7 @@
 import type { components } from "../../shared/api-types";
 
 type TokenOut = components["schemas"]["TokenOut"];
+export type RouteGeometry = components["schemas"]["RouteGeometryOut"];
 export type Role = "shipper" | "delivery";
 export type Session = {
   name: string;
@@ -69,3 +70,48 @@ export const signIn = (
   password: string,
   timeoutMs = DEFAULT_TIMEOUT_MS,
 ) => post(apiUrl, "/api/auth/signin", { email, password }, timeoutMs);
+
+function isRouteGeometry(body: unknown): body is RouteGeometry {
+  if (typeof body !== "object" || body === null) return false;
+  return (
+    "encoded_polyline" in body &&
+    typeof body.encoded_polyline === "string" &&
+    body.encoded_polyline.length >= 2 &&
+    "distance_meters" in body &&
+    typeof body.distance_meters === "number" &&
+    Number.isFinite(body.distance_meters) &&
+    body.distance_meters >= 0 &&
+    "duration" in body &&
+    typeof body.duration === "string" &&
+    body.duration.length > 0
+  );
+}
+
+export async function fetchKanazawaRoute(apiUrl: string, token: string): Promise<RouteGeometry> {
+  let res: Response;
+  const ctl = new AbortController();
+  const timer = setTimeout(() => {
+    ctl.abort();
+  }, DEFAULT_TIMEOUT_MS);
+  try {
+    res = await fetch(`${apiUrl}/api/maps/routes/kanazawa-demo`, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: ctl.signal,
+    });
+  } catch {
+    throw new Error(`Could not load the road route. Tried ${apiUrl}`);
+  } finally {
+    clearTimeout(timer);
+  }
+
+  const body: unknown = await res.json().catch(() => null);
+  if (!res.ok) {
+    const detail =
+      typeof body === "object" && body !== null && "detail" in body ? body.detail : null;
+    throw new Error(
+      typeof detail === "string" ? detail : "The road route could not be loaded. Try again.",
+    );
+  }
+  if (!isRouteGeometry(body)) throw new Error("The server returned invalid route data.");
+  return body;
+}

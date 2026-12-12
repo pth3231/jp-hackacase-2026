@@ -1,10 +1,10 @@
 import { Platform, StyleSheet, Text, View } from "react-native";
-import MapView, { Marker, Polyline, UrlTile } from "react-native-maps";
+import Constants from "expo-constants";
+import MapView, { Marker, Polyline, PROVIDER_GOOGLE } from "react-native-maps";
 
 import type { RouteMapCanvasProps } from "./route-map-types";
 import { color, radius, type, weight } from "./theme";
 
-const tileUrl = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 const initialRegion = {
   latitude: 36.525,
   longitude: 136.615,
@@ -12,12 +12,21 @@ const initialRegion = {
   longitudeDelta: 0.17,
 };
 
-export function RouteMapCanvas({ stops, activeRoute, onSelectStop }: RouteMapCanvasProps) {
+export function RouteMapCanvas({
+  stops,
+  activeRoute,
+  onSelectStop,
+  mapPaddingBottom = 0,
+}: RouteMapCanvasProps) {
+  const useGoogleMaps =
+    Platform.OS === "android" ||
+    (Platform.OS === "ios" && Constants.expoConfig?.extra?.googleMapsIosConfigured === true);
   return (
     <MapView
       accessibilityLabel="Route map"
       initialRegion={initialRegion}
-      mapType={Platform.OS === "android" ? "none" : "standard"}
+      mapPadding={{ top: 0, right: 0, bottom: mapPaddingBottom, left: 0 }}
+      {...(useGoogleMaps ? { provider: PROVIDER_GOOGLE } : {})}
       rotateEnabled={false}
       showsCompass={false}
       showsScale={false}
@@ -25,13 +34,6 @@ export function RouteMapCanvas({ stops, activeRoute, onSelectStop }: RouteMapCan
       testID="route-map"
       userInterfaceStyle="light"
     >
-      <UrlTile
-        maximumZ={19}
-        shouldReplaceMapContent={Platform.OS === "ios"}
-        tileCacheMaxAge={604800}
-        tileSize={256}
-        urlTemplate={tileUrl}
-      />
       {activeRoute.length > 1 && (
         <Polyline coordinates={[...activeRoute]} strokeColor={color.primary} strokeWidth={6} />
       )}

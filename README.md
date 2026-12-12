@@ -87,6 +87,7 @@ Using the scripts:
 - `scripts/run.sh [backend admin LINE]` starts Docker services plus the chosen apps (default: all three). Ctrl+C stops the apps; Docker keeps running until `docker compose down`.
 - `scripts/run.sh --clean [--docker]` stops dev servers left over from earlier runs (only this repo's uvicorn/vite/expo processes); `--docker` also runs `docker compose down`.
 - `scripts/run.sh mobile` is interactive, so run it alone in its own terminal.
+- Native mobile maps use restricted Google Maps SDK keys (`GOOGLE_MAPS_ANDROID_API_KEY`, `GOOGLE_MAPS_IOS_API_KEY`) from `.env` when launched with the mobile script; native release builds must set those variables in their build environment. The authenticated backend needs a separate server-only `GOOGLE_ROUTES_API_KEY`. Enable billing and Routes API in Google Cloud, restrict each key to its API and app/platform, and rebuild the native app after changing SDK keys. Never put the Routes key in the mobile app or commit real keys.
 - `scripts/test.sh [--fast] [backend|shared|admin|LINE|mobile|e2e ...]` runs lint, types and tests per target (default: all). `--fast` skips Docker-backed backend tests and e2e.
 
 Or by hand:

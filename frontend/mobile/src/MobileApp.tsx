@@ -18,6 +18,7 @@ export function MobileApp({
     <SafeAreaProvider>
       {session ? (
         <HomeScreen
+          apiUrl={apiUrl}
           session={session}
           onSignOut={() => {
             setSession(null);
