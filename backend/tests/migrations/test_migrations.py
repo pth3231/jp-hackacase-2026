@@ -1,39 +1,30 @@
-from collections.abc import Iterator
-from pathlib import Path
-
 import pytest
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import create_engine, inspect
-from testcontainers.community.postgres import PostgresContainer
-
-from app.db import session
-
-ROOT = Path(__file__).resolve().parents[2]
+from sqlalchemy import Connection, inspect
 
 pytestmark = pytest.mark.docker
 
 
-@pytest.fixture(scope="module")
-def pg_url() -> Iterator[str]:
-    with PostgresContainer("postgres:16-alpine", driver="psycopg") as pg:
-        yield pg.get_connection_url()
-
-
-def _config(url: str) -> Config:
-    cfg = Config(str(ROOT / "alembic.ini"))
-    cfg.set_main_option("script_location", str(ROOT / "migrations"))
-    cfg.set_main_option("sqlalchemy.url", url)
-    return cfg
-
-
-def test_migrations_upgrade_then_downgrade(pg_url: str, monkeypatch: pytest.MonkeyPatch) -> None:
-    def reject_application_connection() -> None:
-        pytest.fail("Migration tests must only use disposable PostgreSQL")
-
-    monkeypatch.setattr(session.engine, "connect", reject_application_connection)
-    cfg = _config(pg_url)
+def test_migrations_upgrade_then_downgrade(migration_target: tuple[Config, Connection]) -> None:
+    cfg, connection = migration_target
+    engine = connection.engine
     command.upgrade(cfg, "head")
-    assert "alembic_version" in inspect(create_engine(pg_url)).get_table_names()
+    assert "alembic_version" in inspect(engine).get_table_names()
+    assert {"users", "user_identities"} <= set(inspect(engine).get_table_names())
+    command.check(cfg)
+    command.downgrade(cfg, "0001")
+    assert set(inspect(engine).get_table_names()) == {"alembic_version"}
     command.downgrade(cfg, "base")
     command.upgrade(cfg, "head")  # re-applies cleanly after a full downgrade
+    assert {"users", "user_identities"} <= set(inspect(engine).get_table_names())
+
+
+def test_downgrade_respects_caller_rollback(migration_target: tuple[Config, Connection]) -> None:
+    cfg, connection = migration_target
+    command.upgrade(cfg, "head")
+    with connection.begin() as transaction:
+        command.downgrade(cfg, "0001")
+        assert not inspect(connection).has_table("users")
+        transaction.rollback()
+    assert inspect(connection.engine).has_table("users")

@@ -1,7 +1,7 @@
 from logging.config import fileConfig
 
 from alembic import context
-from sqlalchemy import create_engine, pool
+from sqlalchemy import Connection, create_engine, pool
 
 from app import models as models
 from app.db.base import Base
@@ -27,6 +27,13 @@ if context.is_offline_mode():
         target_metadata=target_metadata,
         literal_binds=True,
     )
+    migrate()
+elif "connection" in config.attributes:
+    # The caller controls the connection lifetime and any outer transaction.
+    supplied = config.attributes["connection"]
+    if not isinstance(supplied, Connection):
+        raise TypeError("Expected a SQLAlchemy migration connection")
+    context.configure(connection=supplied, target_metadata=target_metadata)
     migrate()
 else:
     # A disposable test target must take precedence over application settings.
