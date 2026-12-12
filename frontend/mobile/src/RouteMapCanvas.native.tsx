@@ -5,12 +5,19 @@ import MapView, { Marker, Polyline, PROVIDER_GOOGLE } from "react-native-maps";
 import type { RouteMapCanvasProps } from "./route-map-types";
 import { color, radius, type, weight } from "./theme";
 
-const initialRegion = {
-  latitude: 36.525,
-  longitude: 136.615,
-  latitudeDelta: 0.22,
-  longitudeDelta: 0.17,
-};
+// Centre on the stops, with a margin so the end markers are not on the edge.
+function regionFor(stops: RouteMapCanvasProps["stops"]) {
+  const latitudes = stops.map((stop) => stop.coordinate.latitude);
+  const longitudes = stops.map((stop) => stop.coordinate.longitude);
+  const [south, north] = [Math.min(...latitudes), Math.max(...latitudes)];
+  const [west, east] = [Math.min(...longitudes), Math.max(...longitudes)];
+  return {
+    latitude: (south + north) / 2,
+    longitude: (west + east) / 2,
+    latitudeDelta: Math.max((north - south) * 1.4, 0.05),
+    longitudeDelta: Math.max((east - west) * 1.4, 0.05),
+  };
+}
 
 export function RouteMapCanvas({
   stops,
@@ -24,7 +31,7 @@ export function RouteMapCanvas({
   return (
     <MapView
       accessibilityLabel="Route map"
-      initialRegion={initialRegion}
+      initialRegion={regionFor(stops)}
       mapPadding={{ top: 0, right: 0, bottom: mapPaddingBottom, left: 0 }}
       {...(useGoogleMaps ? { provider: PROVIDER_GOOGLE } : {})}
       rotateEnabled={false}
