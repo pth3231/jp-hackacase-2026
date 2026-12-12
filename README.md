@@ -90,12 +90,11 @@ cd backend && uv run pre-commit install          # once
 - The example capacity test is a pure domain function; DB-level row-lock capacity and concurrency tests come with the booking feature.
 - The admin example uses a stub session; OIDC with MFA is wired with the auth feature. LIFF init is not wired yet, so the LIFF SDK mock arrives with it.
 - Local S3 emulator is `adobe/s3mock` because MinIO images could not be pulled.
-- Blob storage ADR is **proposed** (AWS S3 Tokyo); hosting is undecided.
+- Hosting is local-only for now (docker compose); no deployment or CI enforcement. The blob-storage ADR is **proposed** (AWS S3 Tokyo once we deploy).
+- Docs-only PRs follow the same review path as code (confirmed).
 
 ## Open questions
 
-- Where will the API and PostgreSQL be hosted? (Decides the ADR.)
-- Maestro or Detox for driver-app E2E?
+- Maestro or Detox (or another tool) for driver-app E2E?
 - Who provisions carriers and drivers, and how are vehicles tied to carriers at launch?
-- Should docs-only PRs skip review? (Currently same path as code.)
-- GitHub branch protection (required CI checks on `develop`/`main`) must be enabled in repo settings; a workflow file alone cannot block merges.
+- Hosting and CI enforcement are deferred until there is something to deploy.

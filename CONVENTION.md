@@ -31,11 +31,11 @@ Event-triggered, not scheduled.
 | `CONVENTION.md` | The team agrees to change a rule | Reviewer only; agents propose via an issue |
 | `README.md` | Day 1 (what/run/demo URL) and before the demo | Assigned person |
 
-Docs-only changes follow the same path as code (proposed default; not yet confirmed).
+Docs-only changes follow the same path as code: branch, push, and reviewer acceptance (confirmed).
 
 ## Engineering rules
 
-TDD, strict typing, domain and security rules, and all commands live in `CLAUDE.md`. CI must be green on a PR before the reviewer accepts it.
+TDD, strict typing, domain and security rules, and all commands live in `CLAUDE.md`. No CI gate or deployment for now: pre-commit hooks and a local full-suite run before requesting review are the gates.
 
 ## Secrets
 

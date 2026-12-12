@@ -8,7 +8,7 @@
 We store delivery labels (PDF), proof-of-delivery photos, optional signatures and exported reports.
 QR images are generated on demand, not stored. Blobs may hold personal data (APPI), so access is only
 through short-lived presigned URLs. Hosting for FastAPI/PostgreSQL is **undecided** (local demo for now),
-so the storage layer must not lock us to one cloud.
+so the storage layer must not lock us to one cloud. **Decision from the team: run everything locally for now** (docker compose, no cloud account).
 
 Criteria: Japan region (Tokyo/Osaka), S3-compatible API, presigned upload/download, lifecycle/retention,
 encryption at rest, prototype cost, fit with the unknown deploy target, and a local emulator for tests.
@@ -33,10 +33,11 @@ We use `adobe/s3mock` as the local emulator instead.
 
 1. Code against an **S3-compatible interface** (`app.storage.BlobStorage`), implemented by `S3BlobStorage` (boto3).
    Providers swap by configuration (`S3_ENDPOINT_URL`, bucket, region, keys), not code.
-2. **Production default: AWS S3 in Tokyo (`ap-northeast-1`)** unless the hosting decision picks another cloud.
+2. **For now: local only**, using `adobe/s3mock` from `docker-compose.yml` as the runtime store; no cloud bucket is provisioned.
+3. **Production default once we deploy: AWS S3 in Tokyo (`ap-northeast-1`)** unless the hosting decision picks another cloud.
    It is the only option that is natively S3, in Japan, with presigned URLs and lifecycle rules without caveats.
-3. **Local and CI tests: `adobe/s3mock`** through testcontainers; `docker-compose.yml` runs it for manual work.
-4. Buckets are private. Clients only ever receive presigned URLs (short expiry). Retention via lifecycle rules.
+4. **Local and CI tests: `adobe/s3mock`** through testcontainers; `docker-compose.yml` runs it for manual work.
+5. Buckets are private. Clients only ever receive presigned URLs (short expiry). Retention via lifecycle rules.
 
 ## Consequences
 

@@ -43,7 +43,7 @@ Expo SDK changes often: before touching Expo/RN APIs read `frontend/mobile/AGENT
 5. Mock only external boundaries: LINE platform, push service, blob storage, maps, native modules (camera). Never mock the code under test. Use real PostgreSQL in tests (testcontainers), never SQLite.
 6. Required test categories before the related feature ships: capacity and overbooking (incl. **concurrent booking**); authorisation for every role × every endpoint (deny by default); QR tokens (expired, tampered, replayed, wrong driver, wrong vehicle, wrong state); shipment state-machine transitions (allowed and forbidden); migrations up and down.
 7. Coverage floors: 90% lines on domain modules (reservation, capacity, QR, auth), 80% overall per app. A floor, not a target; no meaningless tests.
-8. Gates: pre-commit hooks locally, full suite in CI on every PR (`.github/workflows/ci.yml`), red CI blocks merge.
+8. Gates: pre-commit hooks on commit and the full suite run locally before asking for review. `.github/workflows/ci.yml` exists but is not enforced (no branch protection, no deployment yet).
 
 ## Strict typing
 
