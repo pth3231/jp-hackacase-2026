@@ -1,7 +1,8 @@
 import uuid
 from datetime import datetime
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints
 
 from app.domain.roles import Role
 
@@ -18,12 +19,15 @@ class UserOut(BaseModel):
     last_login_at: datetime | None
 
 
+DisplayName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+
+
 class SignupIn(BaseModel):
     model_config = ConfigDict(extra="forbid")  # a spoofed "role" field is a 422, not ignored
 
     email: EmailStr
     password: str = Field(max_length=256)
-    display_name: str = Field(min_length=1, max_length=100)
+    display_name: DisplayName
 
 
 class SigninIn(BaseModel):

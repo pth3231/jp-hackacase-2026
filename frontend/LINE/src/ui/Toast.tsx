@@ -43,7 +43,7 @@ export function Toast({ toast }: { toast: ToastState | null }) {
     <div
       role="status"
       aria-live="polite"
-      className="pointer-events-none absolute inset-x-3 top-[calc(env(safe-area-inset-top)+var(--spacing-topbar)+0.25rem)] z-toast"
+      className="pointer-events-none absolute inset-x-3 top-[calc(env(safe-area-inset-top)+var(--spacing-topbar)+var(--spacing-nudge))] z-toast"
     >
       {toast && Icon ? (
         <p

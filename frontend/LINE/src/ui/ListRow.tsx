@@ -27,7 +27,7 @@ export function ListRow({
         onClick={onClick}
         aria-current={active || undefined}
         className={cn(
-          "flex min-h-[4.5rem] w-full items-center gap-3 px-4 py-3 text-left transition-colors duration-(--duration-press) active:bg-sunken",
+          "flex min-h-row w-full items-center gap-3 px-4 py-3 text-left transition-colors duration-(--duration-press) active:bg-sunken",
           active && "bg-primary-soft",
         )}
       >

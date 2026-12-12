@@ -63,6 +63,11 @@ def normalize_email(email: str) -> str:
     return email.strip().lower()
 
 
+def audit_read(session: Session, ctx: Context, admin: User) -> None:
+    """Record that an admin read personal data or metrics (CLAUDE.md: audit every admin action)."""
+    _log(session, ctx, "admin_read", actor_id=admin.id)
+
+
 def _log(
     session: Session,
     ctx: Context,
@@ -130,6 +135,7 @@ def authenticate(session: Session, ctx: Context, email: str, password: str) -> U
         _log(session, ctx, "signin_fail")
         return None
     if is_locked(user.locked_until, now):
+        ctx.hasher.verify(ctx.dummy_hash, password)  # same cost as every other failure
         _log(session, ctx, "signin_locked", user=user)
         return None
     ok = ctx.hasher.verify(user.password_hash, password)

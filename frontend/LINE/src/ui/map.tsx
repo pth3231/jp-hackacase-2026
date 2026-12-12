@@ -101,7 +101,7 @@ export function MapMarker({
         x={0}
         y={active ? 43.5 : 40.5}
         textAnchor="middle"
-        className="fill-fg text-[12px] font-semibold tabular-nums"
+        className="fill-fg text-caption font-semibold tabular-nums"
       >
         {label}
       </text>

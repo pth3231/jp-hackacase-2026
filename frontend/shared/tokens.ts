@@ -116,6 +116,12 @@ export const tokens = {
     tap: "2.75rem",
     topbar: "4.5rem",
     tabbar: "4rem",
+    row: "4.5rem",
+    inset: "0.75rem",
+    nudge: "0.25rem",
+  },
+  container: {
+    shell: "26.875rem",
   },
   z: {
     map: "0",
@@ -132,3 +138,15 @@ export const tokens = {
     sheet: "320ms",
   },
 } as const;
+
+// Native (React Native) cannot resolve CSS var(); this is `tokens.color` with every alias resolved.
+const resolveColor = (value: string): string => {
+  const name = /^var\(--color-(.+)\)$/.exec(value)?.[1];
+  return name === undefined
+    ? value
+    : resolveColor(tokens.color[name as keyof typeof tokens.color]);
+};
+
+export const nativeColor = Object.fromEntries(
+  Object.entries(tokens.color).map(([k, value]) => [k, resolveColor(value)]),
+) as Record<keyof typeof tokens.color, string>;

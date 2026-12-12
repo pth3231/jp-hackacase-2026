@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import type { Order } from "../demo-data";
+import { trackingTimeline } from "../shipment-flow";
 import { Avatar } from "../ui/Avatar";
 import { BottomSheet, type Snap } from "../ui/BottomSheet";
 import { Button, IconButton } from "../ui/Button";
@@ -10,17 +11,9 @@ import { cn } from "../ui/cn";
 import { StatusPill } from "../ui/StatusPill";
 import { TopBar } from "../ui/TopBar";
 
-type Step = { label: string; time: string; state: "done" | "current" | "todo" };
-const timeline = (eta: string): Step[] => [
-  { label: "Booked", time: "09:12", state: "done" },
-  { label: "Driver assigned", time: "09:40", state: "done" },
-  { label: "Picked up", time: "13:41", state: "done" },
-  { label: "On the way", time: `ETA ${eta}`, state: "current" },
-  { label: "Delivered", time: "", state: "todo" },
-];
-
 export function Tracking({ order, onBack }: { order: Order; onBack: () => void }) {
   const [snap, setSnap] = useState<Snap>("half");
+  const steps = trackingTimeline(order.status, order.eta);
   return (
     <>
       <MapCanvas>
@@ -46,62 +39,72 @@ export function Tracking({ order, onBack }: { order: Order; onBack: () => void }
           onSnapChange={setSnap}
           header={
             <div className="flex items-end justify-between gap-3">
-              <div>
-                <p className="text-meta text-fg-muted">Arriving by</p>
-                <p className="text-title font-bold tabular-nums">{order.eta}</p>
-              </div>
-              <StatusPill status="in_transit" />
+              {steps && order.status !== "delivered" ? (
+                <div>
+                  <p className="text-meta text-fg-muted">Arriving by</p>
+                  <p className="text-title font-bold tabular-nums">{order.eta}</p>
+                </div>
+              ) : (
+                <span />
+              )}
+              <StatusPill status={order.status} />
             </div>
           }
         >
           <div className="space-y-5 px-4 pb-6 pt-1">
-            <ol aria-label="Delivery timeline" className="space-y-0">
-              {timeline(order.eta).map((s, i, all) => (
-                <li key={s.label} className="flex gap-3">
-                  <div className="flex flex-col items-center">
-                    <span
-                      className={cn(
-                        "grid size-6 place-items-center rounded-pill border-2",
-                        s.state === "done" && "border-primary bg-primary text-on-primary",
-                        s.state === "current" && "border-primary bg-surface",
-                        s.state === "todo" && "border-border-strong bg-surface",
-                      )}
-                    >
-                      {s.state === "done" ? (
-                        <Check size={14} strokeWidth={3} aria-hidden="true" />
-                      ) : null}
-                      {s.state === "current" ? (
-                        <span className="size-2.5 rounded-pill bg-primary" />
-                      ) : null}
-                    </span>
-                    {i < all.length - 1 ? (
+            {steps ? (
+              <ol aria-label="Delivery timeline" className="space-y-0">
+                {steps.map((s, i, all) => (
+                  <li key={s.label} className="flex gap-3">
+                    <div className="flex flex-col items-center">
                       <span
-                        aria-hidden="true"
                         className={cn(
-                          "my-1 w-0.5 flex-1",
-                          s.state === "done" ? "bg-primary" : "bg-border",
+                          "grid size-6 place-items-center rounded-pill border-2",
+                          s.state === "done" && "border-primary bg-primary text-on-primary",
+                          s.state === "current" && "border-primary bg-surface",
+                          s.state === "todo" && "border-border-strong bg-surface",
                         )}
-                      />
-                    ) : null}
-                  </div>
-                  <div className="flex flex-1 items-baseline justify-between pb-5">
-                    <span
-                      className={cn(
-                        "text-row",
-                        s.state === "current"
-                          ? "font-semibold"
-                          : s.state === "todo"
-                            ? "text-fg-muted"
-                            : "",
-                      )}
-                    >
-                      {s.label}
-                    </span>
-                    <span className="text-meta text-fg-muted tabular-nums">{s.time}</span>
-                  </div>
-                </li>
-              ))}
-            </ol>
+                      >
+                        {s.state === "done" ? (
+                          <Check size={14} strokeWidth={3} aria-hidden="true" />
+                        ) : null}
+                        {s.state === "current" ? (
+                          <span className="size-2.5 rounded-pill bg-primary" />
+                        ) : null}
+                      </span>
+                      {i < all.length - 1 ? (
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            "my-1 w-0.5 flex-1",
+                            s.state === "done" ? "bg-primary" : "bg-border",
+                          )}
+                        />
+                      ) : null}
+                    </div>
+                    <div className="flex flex-1 items-baseline justify-between pb-5">
+                      <span
+                        className={cn(
+                          "text-row",
+                          s.state === "current"
+                            ? "font-semibold"
+                            : s.state === "todo"
+                              ? "text-fg-muted"
+                              : "",
+                        )}
+                      >
+                        {s.label}
+                      </span>
+                      <span className="text-meta text-fg-muted tabular-nums">{s.time}</span>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="text-body text-fg-muted">
+                This delivery is not on its way. Your support contact will follow up.
+              </p>
+            )}
             <div className="flex items-center gap-3 rounded-lg border border-border p-3">
               <Avatar name="Driver" />
               <div className="min-w-0 flex-1">

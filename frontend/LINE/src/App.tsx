@@ -96,6 +96,6 @@ export function App() {
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="relative mx-auto h-dvh max-w-[430px] overflow-hidden bg-canvas">{children}</div>
+    <div className="relative mx-auto h-dvh max-w-shell overflow-hidden bg-canvas">{children}</div>
   );
 }

@@ -14,9 +14,13 @@ from app.domain.roles import ADMIN_ROLES, Role
 from app.models import User
 
 _bearer = HTTPBearer(auto_error=False)
-UNAUTHORIZED = HTTPException(
-    status.HTTP_401_UNAUTHORIZED, "Not authenticated", headers={"WWW-Authenticate": "Bearer"}
-)
+
+
+def _unauthorized() -> HTTPException:
+    # Fresh per raise: re-raising one shared instance grows its traceback forever.
+    return HTTPException(
+        status.HTTP_401_UNAUTHORIZED, "Not authenticated", headers={"WWW-Authenticate": "Bearer"}
+    )
 
 
 @lru_cache
@@ -45,13 +49,13 @@ def current_user(
 ) -> User:
     """Deny by default. The role is read from the DB each request, so role changes apply at once."""
     if creds is None:
-        raise UNAUTHORIZED
+        raise _unauthorized()
     user_id = ctx.tokens.decode(creds.credentials)
     if user_id is None:
-        raise UNAUTHORIZED
+        raise _unauthorized()
     user = session.execute(select(User).where(User.id == user_id)).scalar_one_or_none()
     if user is None or not user.is_active:
-        raise UNAUTHORIZED
+        raise _unauthorized()
     return user
 
 

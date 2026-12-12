@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { yen, type Order } from "../demo-data";
+import { nextDriverAction } from "../shipment-flow";
 import { Avatar } from "../ui/Avatar";
 import { Button, IconButton } from "../ui/Button";
 import { Card } from "../ui/Card";
@@ -9,11 +10,6 @@ import { MapCanvas, MapMarker, RouteLine } from "../ui/map";
 import { StatStrip } from "../ui/StatStrip";
 import { StatusPill, type ShipmentStatus } from "../ui/StatusPill";
 import { TopBar } from "../ui/TopBar";
-
-const steps = [
-  { label: "Picked up", status: "picked_up", toast: "Marked as picked up" },
-  { label: "Delivered", status: "delivered", toast: "Marked as delivered" },
-] as const;
 
 export function DeliveryDetail({
   order,
@@ -26,13 +22,9 @@ export function DeliveryDetail({
   onTrack: () => void;
   onDone: (message: string) => void;
 }) {
-  const [step, setStep] = useState(
-    order.status === "in_transit" || order.status === "picked_up" ? 1 : 0,
-  );
+  const [status, setStatus] = useState<ShipmentStatus>(order.status);
   const [busy, setBusy] = useState(false);
-  const current = steps[step];
-  const status: ShipmentStatus =
-    step === 0 ? order.status : (steps[step - 1]?.status ?? order.status);
+  const current = nextDriverAction(status);
 
   const advance = () => {
     if (!current) return;
@@ -41,7 +33,7 @@ export function DeliveryDetail({
     queueMicrotask(() => {
       setBusy(false);
       onDone(current.toast);
-      setStep((s) => s + 1);
+      setStatus(current.next);
     });
   };
 

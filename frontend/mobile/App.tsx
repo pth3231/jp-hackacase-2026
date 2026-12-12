@@ -1,7 +1,7 @@
 import { StatusBar } from "expo-status-bar";
 import { StyleSheet, Text, View } from "react-native";
 
-import { tokens } from "../shared/tokens";
+import { nativeColor } from "../shared/tokens";
 
 export default function App() {
   return (
@@ -15,7 +15,7 @@ export default function App() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: tokens.color.surface,
+    backgroundColor: nativeColor.surface,
     alignItems: "center",
     justifyContent: "center",
   },
