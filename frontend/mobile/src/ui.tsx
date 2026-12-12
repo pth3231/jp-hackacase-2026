@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Animated,
   Pressable,
+  Platform,
   StyleSheet,
   Text,
   TextInput,
@@ -59,7 +60,7 @@ export function PressableScale({
       toValue: v,
       duration: duration.press,
       easing: easeOut,
-      useNativeDriver: true,
+      useNativeDriver: Platform.OS !== "web",
     }).start();
   };
   return (
@@ -559,7 +560,7 @@ function ToastBubble({ toast }: { toast: ToastState }) {
       toValue: 1,
       duration: duration.fade,
       easing: easeOut,
-      useNativeDriver: true,
+      useNativeDriver: Platform.OS !== "web",
     }).start();
   }, [v, toast.id]);
   const Icon = toastIcon[toast.tone];

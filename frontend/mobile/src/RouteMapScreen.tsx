@@ -1,5 +1,6 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  ActivityIndicator,
   Animated,
   FlatList,
   PanResponder,
@@ -11,9 +12,12 @@ import {
   type LayoutChangeEvent,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ChevronDown, ChevronUp, MapPin, Package, Route } from "lucide-react-native";
+import { MapPin, Package, Route } from "lucide-react-native";
 
 import type { Order } from "../../shared/shipment";
+import type { Session } from "./api";
+import { fetchKanazawaRoute } from "./api";
+import { decodeGooglePolyline } from "./google-polyline";
 import {
   color,
   duration,
@@ -29,10 +33,14 @@ import {
 import { useReducedMotion } from "./motion";
 import { RouteMapCanvas } from "./RouteMapCanvas";
 import type { MapCoordinate, MapStop } from "./route-map-types";
-import { nearestRouteSheetSnap, routeSheetSnapPoints, type RouteSheetSnap } from "./route-sheet";
-import { Button, IconButton, ListRow } from "./ui";
+import {
+  nearestRouteSheetSnap,
+  normalizeRouteSheetSnap,
+  routeSheetSnapPoints,
+  type RouteSheetSnap,
+} from "./route-sheet";
+import { ChipRow, EmptyState, FilterChip, ListRow, SearchInput } from "./ui";
 
-// The demo orders use fictional stop names, pinned to representative points around Kanazawa.
 const stops: readonly MapStop[] = [
   { name: "Kanazawa Hub", coordinate: { latitude: 36.5781, longitude: 136.6488 } },
   { name: "Hakusan Pickup Spot", coordinate: { latitude: 36.5308, longitude: 136.5656 } },
@@ -40,15 +48,13 @@ const stops: readonly MapStop[] = [
   { name: "Tsurugi Depot", coordinate: { latitude: 36.4504, longitude: 136.6272 } },
 ];
 
-function getStop(name: string): MapStop | undefined {
-  return stops.find((stop) => stop.name === name);
-}
-
-function routeForOrder(order: Order | undefined): MapCoordinate[] {
-  if (!order) return [];
-  const from = getStop(order.from);
-  const to = getStop(order.to);
-  return from && to ? [from.coordinate, to.coordinate] : [];
+function formatDuration(value: string): string {
+  const seconds = Number.parseFloat(value.endsWith("s") ? value.slice(0, -1) : "");
+  if (!Number.isFinite(seconds)) return value;
+  const minutes = Math.max(1, Math.round(seconds / 60));
+  const hours = Math.floor(minutes / 60);
+  const remainingMinutes = minutes % 60;
+  return hours > 0 ? `${hours} hr ${remainingMinutes} min` : `${minutes} min`;
 }
 
 function projectY(y: number, dy: number, velocity: number, min: number, max: number) {
@@ -56,21 +62,62 @@ function projectY(y: number, dy: number, velocity: number, min: number, max: num
 }
 
 export function RouteMapScreen({
+  apiUrl,
+  session,
   orders,
   onOpen,
 }: {
+  apiUrl: string;
+  session: Session;
   orders: Order[];
   onOpen: (order: Order) => void;
 }) {
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
   const [activeOrderId, setActiveOrderId] = useState<string | null>(orders[0]?.id ?? null);
-  const [snap, setSnap] = useState<RouteSheetSnap>("peek");
+  const [search, setSearch] = useState("");
+  const [onlyActive, setOnlyActive] = useState(false);
+  const [snap, setSnap] = useState<RouteSheetSnap>("collapsed");
   const [height, setHeight] = useState(0);
+  const [route, setRoute] = useState<MapCoordinate[]>([]);
+  const [routeSummary, setRouteSummary] = useState<string | null>(null);
+  const [routeError, setRouteError] = useState<string | null>(null);
+  const [loadingRoute, setLoadingRoute] = useState(Platform.OS !== "web");
   const [translateY] = useState(() => new Animated.Value(10_000));
+  const activeSnap = normalizeRouteSheetSnap(snap);
   const points = useMemo(() => routeSheetSnapPoints(height, insets.top), [height, insets.top]);
   const activeOrder = orders.find((order) => order.id === activeOrderId) ?? orders[0];
-  const activeRoute = routeForOrder(activeOrder);
+  const visibleOrders = orders.filter(
+    (order) =>
+      (!onlyActive || order.status !== "delivered") &&
+      `${order.ref} ${order.from} ${order.to}`.toLowerCase().includes(search.trim().toLowerCase()),
+  );
+
+  useEffect(() => {
+    if (Platform.OS === "web") return;
+    let mounted = true;
+    fetchKanazawaRoute(apiUrl, session.token)
+      .then((result) => {
+        const coordinates = decodeGooglePolyline(result.encoded_polyline);
+        if (!mounted) return;
+        setRoute(coordinates);
+        setRouteSummary(
+          `${(result.distance_meters / 1000).toFixed(1)} km · ${formatDuration(result.duration)}`,
+        );
+      })
+      .catch((error: unknown) => {
+        if (!mounted) return;
+        setRouteError(
+          error instanceof Error ? error.message : "The road route could not be loaded.",
+        );
+      })
+      .finally(() => {
+        if (mounted) setLoadingRoute(false);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [apiUrl, session.token]);
 
   const moveToSnap = useCallback(
     (next: RouteSheetSnap) => {
@@ -84,7 +131,7 @@ export function RouteMapScreen({
         toValue: points[next],
         duration: duration.sheet,
         easing: easeOut,
-        useNativeDriver: true,
+        useNativeDriver: Platform.OS !== "web",
       }).start();
     },
     [height, points, reducedMotion, translateY],
@@ -101,75 +148,90 @@ export function RouteMapScreen({
       },
       onPanResponderMove: (_event, gesture) => {
         translateY.setValue(
-          Math.max(points.full, Math.min(points.hidden, dragStartY + gesture.dy)),
+          Math.max(points.full, Math.min(points.collapsed, dragStartY + gesture.dy)),
         );
       },
       onPanResponderRelease: (_event, gesture) => {
-        const projected = projectY(dragStartY, gesture.dy, gesture.vy, points.full, points.hidden);
+        const projected = projectY(
+          dragStartY,
+          gesture.dy,
+          gesture.vy,
+          points.full,
+          points.collapsed,
+        );
         moveToSnap(nearestRouteSheetSnap(projected, points));
       },
       onPanResponderTerminate: () => {
-        moveToSnap(snap);
+        moveToSnap(activeSnap);
       },
     });
-  }, [moveToSnap, points, snap, translateY]);
+  }, [activeSnap, moveToSnap, points, translateY]);
 
   const onLayout = (event: LayoutChangeEvent) => {
     const nextHeight = event.nativeEvent.layout.height;
     setHeight(nextHeight);
-    translateY.setValue(routeSheetSnapPoints(nextHeight, insets.top)[snap]);
+    translateY.setValue(routeSheetSnapPoints(nextHeight, insets.top)[activeSnap]);
   };
 
   const selectStop = (name: string) => {
     const order = orders.find((candidate) => candidate.from === name || candidate.to === name);
     if (order) setActiveOrderId(order.id);
-    if (snap === "hidden") moveToSnap("peek");
   };
 
-  const panelTitle = snap === "peek" ? "Orders" : "Orders on your route";
+  const snapOrder: RouteSheetSnap[] = ["collapsed", "half", "full"];
+  const snapValue = snapOrder.indexOf(activeSnap);
+  const mapPaddingBottom = height > 0 ? height - points[activeSnap] + space.md : 0;
 
   return (
     <View onLayout={onLayout} style={styles.screen}>
-      <RouteMapCanvas stops={stops} activeRoute={activeRoute} onSelectStop={selectStop} />
+      <RouteMapCanvas
+        stops={stops}
+        activeRoute={route}
+        onSelectStop={selectStop}
+        mapPaddingBottom={mapPaddingBottom}
+      />
       <View pointerEvents="box-none" style={[styles.mapHeader, { top: insets.top + space.md }]}>
         <View style={styles.routeBadge}>
           <View style={styles.routeBadgeIcon}>
             <Route size={20} strokeWidth={2} color={color["primary-text"]} />
           </View>
           <View style={styles.routeBadgeCopy}>
-            <Text style={[type.row, styles.routeTitle]}>Kanazawa route</Text>
+            <Text style={[type.row, styles.routeTitle]}>Orders map</Text>
             <Text style={[type.meta, styles.routeMeta]}>
-              {`${orders.length.toString()} orders · ${stops.length.toString()} stops`}
+              {routeSummary ?? (loadingRoute ? "Finding the road route…" : "Route preview")}
             </Text>
           </View>
         </View>
-        {Platform.OS !== "web" && (
-          <Text style={[type.caption, styles.attribution]}>© OpenStreetMap contributors</Text>
+        {loadingRoute && (
+          <View style={styles.routeNotice}>
+            <ActivityIndicator size="small" color={color["primary-text"]} />
+            <Text style={[type.meta, styles.noticeText]}>Matching the route to roads</Text>
+          </View>
+        )}
+        {routeError && (
+          <View accessibilityRole="alert" style={[styles.routeNotice, styles.errorNotice]}>
+            <Text style={[type.meta, styles.errorText]}>Road route unavailable: {routeError}</Text>
+          </View>
         )}
       </View>
 
-      {snap === "hidden" && (
-        <View style={styles.showPanel}>
-          <Button
-            full={false}
-            icon={<ChevronUp size={20} strokeWidth={2} color={color["primary-text"]} />}
-            label="Show orders"
-            onPress={() => moveToSnap("peek")}
-            variant="secondary"
-          />
-        </View>
-      )}
-
       <Animated.View
-        pointerEvents={snap === "hidden" ? "none" : "auto"}
         style={[styles.sheet, { transform: [{ translateY }] }]}
         testID="route-orders-sheet"
       >
         <Pressable
           {...panResponder.panHandlers}
+          accessibilityActions={[
+            { name: "increment", label: "Expand order panel" },
+            { name: "decrement", label: "Collapse order panel" },
+          ]}
           accessibilityLabel="Drag order panel to resize"
-          accessibilityRole="button"
-          onPress={() => moveToSnap(snap === "full" ? "peek" : "full")}
+          accessibilityRole="adjustable"
+          accessibilityValue={{ min: 0, max: 2, now: snapValue }}
+          onAccessibilityAction={(event) => {
+            const change = event.nativeEvent.actionName === "increment" ? 1 : -1;
+            moveToSnap(snapOrder[Math.max(0, Math.min(2, snapValue + change))] ?? snap);
+          }}
           style={styles.dragHandle}
           testID="route-sheet-handle"
         >
@@ -178,39 +240,47 @@ export function RouteMapScreen({
         <View style={styles.sheetHeader}>
           <View style={styles.sheetHeading}>
             <Text accessibilityRole="header" style={[type.heading, styles.sheetTitle]}>
-              {panelTitle}
+              Orders
             </Text>
             <Text style={[type.meta, tabular, styles.sheetCount]}>
-              {`${orders.length.toString()} orders · ${orders.filter((order) => order.status !== "delivered").length.toString()} active`}
+              {`${visibleOrders.length.toString()} shown · ${orders.filter((order) => order.status !== "delivered").length.toString()} active`}
             </Text>
           </View>
-          <IconButton label="Hide orders" onPress={() => moveToSnap("hidden")}>
-            <ChevronDown size={22} strokeWidth={2} color={color["primary-text"]} />
-          </IconButton>
-          <IconButton
-            label={snap === "full" ? "Collapse order panel" : "Expand order panel"}
-            onPress={() => moveToSnap(snap === "full" ? "peek" : "full")}
-          >
-            {snap === "full" ? (
-              <ChevronDown size={22} strokeWidth={2} color={color["primary-text"]} />
-            ) : (
-              <ChevronUp size={22} strokeWidth={2} color={color["primary-text"]} />
-            )}
-          </IconButton>
+          {activeOrder && (
+            <Text numberOfLines={1} style={[type.meta, styles.activeRoute]}>
+              {activeOrder.from} → {activeOrder.to}
+            </Text>
+          )}
+        </View>
+        <View style={styles.search}>
+          <SearchInput
+            label="Search orders"
+            placeholder="Search by ref or place"
+            value={search}
+            onChangeText={setSearch}
+            returnKeyType="search"
+          />
+        </View>
+        <View style={styles.filters}>
+          <ChipRow label="Show me:">
+            <FilterChip label="All" selected={!onlyActive} onPress={() => setOnlyActive(false)} />
+            <FilterChip label="Active" selected={onlyActive} onPress={() => setOnlyActive(true)} />
+          </ChipRow>
         </View>
         <View style={styles.listHeader}>
           <MapPin size={16} strokeWidth={1.8} color={color["primary-text"]} />
           <Text style={[type.meta, styles.listHint]}>Tap an order to open its details</Text>
         </View>
         <FlatList
-          data={orders}
+          data={visibleOrders}
           keyExtractor={(order) => order.id}
           keyboardShouldPersistTaps="handled"
           ListEmptyComponent={
-            <View style={styles.empty}>
-              <Package size={22} strokeWidth={1.75} color={color["fg-muted"]} />
-              <Text style={[type.body, styles.emptyCopy]}>No orders on this route.</Text>
-            </View>
+            <EmptyState
+              icon={Package}
+              title="No orders match"
+              body="Try a different search or clear the active filter."
+            />
           }
           renderItem={({ item: order }) => (
             <ListRow
@@ -221,7 +291,7 @@ export function RouteMapScreen({
                 onOpen(order);
               }}
               status={order.status}
-              title={order.ref}
+              title={`${order.ref} · ${order.to}`}
               trailing={order.eta}
             />
           )}
@@ -262,23 +332,19 @@ const styles = StyleSheet.create({
   routeBadgeCopy: { gap: 2 },
   routeTitle: { fontWeight: weight.semibold, color: color.fg },
   routeMeta: { color: color["fg-muted"] },
-  attribution: {
-    marginLeft: space.xs,
-    paddingVertical: 3,
-    paddingHorizontal: space.xs,
-    borderRadius: radius.sm,
-    overflow: "hidden",
-    color: color.fg,
-    backgroundColor: color.surface,
-  },
-  showPanel: {
-    position: "absolute",
-    left: space.md,
-    bottom: space.md,
-    borderRadius: radius.pill,
+  routeNotice: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.sm,
+    paddingVertical: space.sm,
+    paddingHorizontal: space.md,
+    borderRadius: radius.md,
     backgroundColor: color.surface,
     ...shadow.float,
   },
+  errorNotice: { alignItems: "flex-start", borderWidth: 1, borderColor: color["danger-soft"] },
+  noticeText: { color: color["primary-text"] },
+  errorText: { color: color["danger-text"] },
   sheet: {
     position: "absolute",
     top: 0,
@@ -304,27 +370,29 @@ const styles = StyleSheet.create({
   },
   sheetHeader: {
     minHeight: size.tap,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.xs,
-    paddingLeft: space.lg,
-    paddingRight: space.sm,
+    gap: 2,
+    paddingHorizontal: space.lg,
     paddingBottom: space.sm,
   },
-  sheetHeading: { flex: 1, gap: 2 },
+  sheetHeading: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between" },
   sheetTitle: { fontWeight: weight.semibold, color: color.fg },
   sheetCount: { color: color["fg-muted"] },
+  activeRoute: { color: color["fg-muted"] },
+  search: { paddingHorizontal: space.lg, paddingBottom: space.sm },
+  filters: {
+    paddingHorizontal: space.lg,
+    paddingBottom: space.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderColor: color.border,
+  },
   listHeader: {
     minHeight: size.tap,
     flexDirection: "row",
     alignItems: "center",
     gap: space.xs,
     paddingHorizontal: space.lg,
-    borderTopWidth: StyleSheet.hairlineWidth,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderColor: color.border,
   },
   listHint: { color: color["fg-muted"] },
-  empty: { alignItems: "center", gap: space.sm, padding: space.xl },
-  emptyCopy: { color: color["fg-muted"] },
 });
