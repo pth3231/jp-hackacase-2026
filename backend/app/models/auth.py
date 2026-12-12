@@ -8,6 +8,7 @@ from sqlalchemy import (
     DateTime,
     Enum,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
@@ -28,6 +29,7 @@ EVENTS = (
     "role_changed",
     "user_activated",
     "user_deactivated",
+    "admin_read",
 )
 
 
@@ -62,6 +64,7 @@ class AuthEvent(Base):
         CheckConstraint(
             "event IN (" + ", ".join(f"'{e}'" for e in EVENTS) + ")", name="auth_events_valid"
         ),
+        Index("ix_auth_events_event_at", "event", "at"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)

@@ -7,7 +7,7 @@ from sqlalchemy import func, select
 from app.admin.metrics import AuthMetrics, auth_metrics
 from app.auth import service
 from app.auth.deps import AdminUser, Ctx, Session, SuperAdminUser
-from app.auth.schemas import UserOut
+from app.auth.schemas import DisplayName, UserOut
 from app.domain.password import PasswordPolicyError
 from app.domain.roles import Role
 from app.models import User
@@ -20,7 +20,7 @@ class ProvisionIn(BaseModel):
 
     email: EmailStr
     password: str = Field(max_length=256)
-    display_name: str = Field(min_length=1, max_length=100)
+    display_name: DisplayName
     role: Role
 
 
@@ -64,12 +64,15 @@ def provision_user(body: ProvisionIn, actor: SuperAdminUser, ctx: Ctx, session: 
 
 @router.get("/users")
 def list_users(
-    _: AdminUser,
+    admin: AdminUser,
+    ctx: Ctx,
     session: Session,
     role: Role | None = None,
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
 ) -> UserPage:
+    service.audit_read(session, ctx, admin)
+    session.commit()
     base = select(User)
     count = select(func.count()).select_from(User)
     if role is not None:
@@ -116,5 +119,7 @@ def set_active(
 
 
 @router.get("/metrics/auth")
-def auth_metrics_endpoint(_: AdminUser, ctx: Ctx, session: Session) -> AuthMetrics:
+def auth_metrics_endpoint(admin: AdminUser, ctx: Ctx, session: Session) -> AuthMetrics:
+    service.audit_read(session, ctx, admin)
+    session.commit()
     return auth_metrics(session, ctx.clock())

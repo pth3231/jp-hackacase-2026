@@ -99,6 +99,11 @@
   --spacing-tap: 2.75rem;
   --spacing-topbar: 4.5rem;
   --spacing-tabbar: 4rem;
+  --spacing-row: 4.5rem;
+  --spacing-inset: 0.75rem;
+  --spacing-nudge: 0.25rem;
+
+  --container-shell: 26.875rem;
 
   --z-map: 0;
   --z-sheet: 20;
