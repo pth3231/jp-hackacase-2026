@@ -12,6 +12,15 @@ Team of 4, 2-day build. Source of truth for workflow rules; agents (Claude, Code
 4. **Merge into `develop` only when the reviewer requests it.** Agents never merge into `develop` on their own initiative.
 5. **When `develop` is good, open a PR `develop → main`.** `main` is protected: auto-merge is enabled and nothing merges without the reviewer's PR acceptance. One PR per checkpoint. Title `release: <milestone>`. Body: list of merged issues (`Closes #N` each), **What changed** (max 3 bullets), **Tested how** (1 line), **Known gaps**.
 
+## Stacked branches
+
+A branch cut from another unmerged work branch (instead of `develop`) is **stacked**. Stacking is allowed only when work truly depends on the base. Then:
+
+1. **Merge strictly base-first.** `#3 → #4 → #5` merges in that order, never out of order. A stacked branch is not merged until every branch below it is merged into `develop`.
+2. **Declare the stack** in the issue ("Depends on #N") and in the branch's PR/merge request ("Stacked on #N").
+3. **After the base merges**, rebase the next branch onto `develop` and re-run the full test suite before it is merged. Never merge a stacked branch into its base branch's target ahead of the base.
+4. **Agents** must say when they stack, never request or perform a merge out of order, and stop and ask the reviewer if the base changes (rebase, force-push to a stacked work branch, or retarget) instead of resolving it alone.
+
 ## Roles
 
 - **Reviewer/release owner:** one person reviews and accepts every PR into `main` and requests merges into `develop`.
