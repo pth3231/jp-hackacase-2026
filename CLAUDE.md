@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-**kaeribin**, a hackathon project (2-day build, 4 members): an asset-light logistics platform that sells truck/van space on published routes, both directions. Context and glossary: `README.md`. Git/issue/PR/docs process: `CONVENTION.md` (read it before any git action; never edit it, propose changes via an issue). Stacked branches (cut from an unmerged work branch) merge strictly base-first; declare the stack in the issue and PR; never merge out of order. Every PR body starts with `Closes #N`; issues auto-close only when merged into `main`, so release PRs list every merged issue; close issues manually only when asked. `AGENTS.md` points here, so Claude and Codex share these rules.
+**kaeribin**, a hackathon project (2-day build, 4 members): an asset-light logistics platform that sells truck/van space on published routes, both directions. Context and glossary: `README.md`. Git/issue/PR/docs process: `CONVENTION.md` (read it before any git action; never edit it, propose changes via an issue). Stacked branches (cut from an unmerged work branch) merge strictly base-first; declare the stack in the issue and PR; never merge out of order. No PRs against `develop`: work branches merge straight into it (on request); the only PR is `develop → main`, whose body lists `Closes #N` for every merged issue (issues auto-close only on merge into `main`); close issues manually only when asked. `AGENTS.md` points here, so Claude and Codex share these rules.
 
 ## Layout
 
