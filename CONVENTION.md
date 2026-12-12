@@ -12,6 +12,13 @@ Team of 4, 2-day build. Source of truth for workflow rules; agents (Claude, Code
 4. **Merge into `develop` only when the reviewer requests it.** Agents never merge into `develop` on their own initiative.
 5. **When `develop` is good, open a PR `develop → main`.** `main` is protected: auto-merge is enabled and nothing merges without the reviewer's PR acceptance. One PR per checkpoint. Title `release: <milestone>`. Body: list of merged issues (`Closes #N` each), **What changed** (max 3 bullets), **Tested how** (1 line), **Known gaps**.
 
+## Closing issues
+
+- Every PR body starts with one `Closes #N` line per issue it finishes. Commit subjects keep the `(#N)` reference.
+- GitHub auto-closes an issue **only when the PR merges into the default branch (`main`)**. PRs into `develop` or into a stacked base branch do not close it.
+- So the `develop → main` release PR must list `Closes #N` for **every** issue merged into `develop` since the last release, including work that had no PR of its own. That is what closes them.
+- Closing early (once the work is merged into `develop`) is allowed, manually, with a comment linking the merge. Agents close issues only when the reviewer asks.
+
 ## Stacked branches
 
 A branch cut from another unmerged work branch (instead of `develop`) is **stacked**. Stacking is allowed only when work truly depends on the base. Then:
