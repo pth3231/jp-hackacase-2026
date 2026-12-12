@@ -1,0 +1,101 @@
+import { useState } from "react";
+
+import { orders, type Order } from "./demo-data";
+import { DeliveryDetail } from "./screens/DeliveryDetail";
+import { Kit } from "./screens/Kit";
+import { ShipperHome } from "./screens/ShipperHome";
+import { Tracking } from "./screens/Tracking";
+import { Package, Route, User, Wallet } from "./ui/icons";
+import { EmptyState } from "./ui/states";
+import { TabBar } from "./ui/TabBar";
+import { Toast, useToast } from "./ui/Toast";
+
+const tabs = [
+  { id: "orders", label: "Orders", icon: Package },
+  { id: "route", label: "Route", icon: Route },
+  { id: "earnings", label: "Earnings", icon: Wallet },
+  { id: "profile", label: "Profile", icon: User },
+];
+
+type View =
+  { name: "list" } | { name: "detail"; order: Order } | { name: "tracking"; order: Order };
+
+export function App() {
+  const [tab, setTab] = useState("orders");
+  const [view, setView] = useState<View>({ name: "list" });
+  const { toast, show } = useToast();
+
+  if (window.location.hash === "#kit")
+    return (
+      <Shell>
+        <Kit />
+      </Shell>
+    );
+
+  const body = (() => {
+    if (view.name === "tracking")
+      return (
+        <Tracking
+          order={view.order}
+          onBack={() => {
+            setView({ name: "detail", order: view.order });
+          }}
+        />
+      );
+    if (tab === "orders" && view.name === "detail")
+      return (
+        <DeliveryDetail
+          order={view.order}
+          onBack={() => {
+            setView({ name: "list" });
+          }}
+          onTrack={() => {
+            setView({ name: "tracking", order: view.order });
+          }}
+          onDone={(m) => {
+            show(m, "success");
+          }}
+        />
+      );
+    if (tab === "orders" || tab === "route")
+      return (
+        <ShipperHome
+          orders={orders}
+          onOpen={(o) => {
+            setTab("orders");
+            setView({ name: "detail", order: o });
+          }}
+        />
+      );
+    return (
+      <EmptyState
+        icon={tab === "earnings" ? Wallet : User}
+        title="Nothing here yet"
+        body="This section is coming soon."
+      />
+    );
+  })();
+
+  return (
+    <Shell>
+      {body}
+      {view.name === "tracking" ? null : (
+        <TabBar
+          tabs={tabs}
+          active={tab}
+          onSelect={(id) => {
+            setTab(id);
+            setView({ name: "list" });
+          }}
+        />
+      )}
+      <Toast toast={toast} />
+    </Shell>
+  );
+}
+
+function Shell({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="relative mx-auto h-dvh max-w-[430px] overflow-hidden bg-canvas">{children}</div>
+  );
+}
