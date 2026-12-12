@@ -32,3 +32,9 @@ repos:
         language: system
         files: ^automation/
         pass_filenames: false
+      - id: deps
+        name: dependencies resolve (npm ci --dry-run in every package)
+        entry: scripts/check-deps.sh
+        language: system
+        files: (^|/)package(-lock)?\.json$
+        pass_filenames: false

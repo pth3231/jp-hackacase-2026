@@ -61,6 +61,14 @@ Expo SDK changes often: before touching Expo/RN APIs read `frontend/mobile/AGENT
 - TypeScript: `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `verbatimModuleSyntax`; ESLint `strictTypeChecked`. No `any`, no `@ts-ignore`/`@ts-expect-error` without a reason, no `!` non-null assertions; narrow unknown data (`typeof`, schema parse). API types come from `frontend/shared/api-types.ts`.
 - Fix type errors at the cause; do not cast around them.
 
+## Dependencies
+
+- After touching any `package.json` or lockfile run `scripts/check-deps.sh` (also a pre-commit hook). It applies npm's real resolver to every package, so peer conflicts and stale lockfiles fail here instead of in `scripts/setup.sh`.
+- Upgrade interlocked groups together in one change, never one package at a time: `vitest` + `@vitest/coverage-v8` + `vite` + `@vitejs/plugin-react` + `@testing-library/jest-dom` (web apps); `react` + `react-test-renderer` + `react-native` + `expo` (mobile).
+- Mobile: `react` is pinned by the Expo SDK, so `react-test-renderer` is pinned to the exact same version (no caret). Use `npx expo install` to add Expo packages.
+- `frontend/shared` takes TypeScript only through `openapi-typescript`'s peer range (`^5.x`); do not add a `typescript` dependency there until that package supports a newer major. `automation` runs the newest TypeScript.
+- Remaining npm deprecation warnings in `frontend/mobile` (eslint 9, glob, whatwg-encoding) come from `jest-expo` and `eslint-config-expo`; they clear when those upgrade (eslint 10 currently crashes `eslint-plugin-react`).
+
 ## Domain rules (enforce with tests)
 
 - **Capacity**: a route has trips; a trip has ordered legs, outbound and return. Each leg publishes pallets, kg, m³, temperature zones (ambient, chilled 2–8 °C, frozen), time windows, pickup/drop-off spots. Return legs are first-class and shown to shippers; matching prefers legs below the target fill rate. Track fill rate and empty-leg km per leg (shown in admin).
