@@ -47,6 +47,14 @@ Expo SDK changes often: before touching Expo/RN APIs read `frontend/mobile/AGENT
 7. Coverage floors: 90% lines on domain modules (reservation, capacity, QR, auth), 80% overall per app. A floor, not a target; no meaningless tests.
 8. Gates: pre-commit hooks on commit and the full suite run locally before asking for review. `.github/workflows/ci.yml` exists but is not enforced (no branch protection, no deployment yet).
 
+## Styling
+
+- **Web apps (`frontend/admin`, `frontend/LINE`)**: Tailwind CSS v4 via `@tailwindcss/vite`. No other CSS framework, component library (MUI, Ant, etc.) or CSS-in-JS. Admin may add shadcn/ui (copied into the repo); LINE stays lightweight.
+- **Driver app (`frontend/mobile`)**: React Native `StyleSheet`. No NativeWind (Expo SDK churn).
+- **Shared tokens**: colours, spacing and temperature-zone colours (ambient, chilled, frozen) live in `frontend/shared/tokens`; Tailwind theme and mobile both read from it. Never hard-code hex values or magic spacing in components.
+- No inline `style` props in web apps and no ad-hoc CSS files beyond the Tailwind entry file; use utility classes.
+- UI work goes through `impeccable` (no default boilerplate look). Deviating from this stack needs an issue and reviewer approval first.
+
 ## Strict typing
 
 - Python: `mypy --strict` plus `disallow_any_explicit`; ruff with `ANN` (all functions annotated). No `Any`, no bare `# type: ignore`. Validate input at boundaries with Pydantic models.
