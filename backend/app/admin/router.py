@@ -42,11 +42,9 @@ class UserPage(BaseModel):
 
 
 @router.post("/users", status_code=status.HTTP_201_CREATED)
-async def provision_user(
-    body: ProvisionIn, actor: SuperAdminUser, ctx: Ctx, session: Session
-) -> UserOut:
+def provision_user(body: ProvisionIn, actor: SuperAdminUser, ctx: Ctx, session: Session) -> UserOut:
     try:
-        user = await service.create_user(
+        user = service.create_user(
             session,
             ctx,
             email=body.email,
@@ -60,12 +58,12 @@ async def provision_user(
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from e
     except service.EmailTaken as e:
         raise HTTPException(status.HTTP_409_CONFLICT, "Could not create this account") from e
-    await session.commit()
+    session.commit()
     return UserOut.model_validate(user)
 
 
 @router.get("/users")
-async def list_users(
+def list_users(
     _: AdminUser,
     session: Session,
     role: Role | None = None,
@@ -77,46 +75,46 @@ async def list_users(
     if role is not None:
         base, count = base.where(User.role == role), count.where(User.role == role)
     rows = (
-        await session.execute(base.order_by(User.created_at, User.id).limit(limit).offset(offset))
+        session.execute(base.order_by(User.created_at, User.id).limit(limit).offset(offset))
     ).scalars()
     return UserPage(
         items=[UserOut.model_validate(u) for u in rows],
-        total=(await session.execute(count)).scalar_one(),
+        total=(session.execute(count)).scalar_one(),
     )
 
 
 @router.patch("/users/{user_id}/role")
-async def set_role(
+def set_role(
     user_id: uuid.UUID, body: RoleIn, actor: SuperAdminUser, ctx: Ctx, session: Session
 ) -> UserOut:
     try:
-        user = await service.change_role(session, ctx, actor, user_id, body.role)
+        user = service.change_role(session, ctx, actor, user_id, body.role)
     except service.UserNotFound as e:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found") from e
     except service.LastSuperAdmin as e:
         raise HTTPException(
             status.HTTP_409_CONFLICT, "At least one active super_admin is required"
         ) from e
-    await session.commit()
+    session.commit()
     return UserOut.model_validate(user)
 
 
 @router.patch("/users/{user_id}/active")
-async def set_active(
+def set_active(
     user_id: uuid.UUID, body: ActiveIn, actor: SuperAdminUser, ctx: Ctx, session: Session
 ) -> UserOut:
     try:
-        user = await service.set_active(session, ctx, actor, user_id, body.is_active)
+        user = service.set_active(session, ctx, actor, user_id, body.is_active)
     except service.UserNotFound as e:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found") from e
     except service.LastSuperAdmin as e:
         raise HTTPException(
             status.HTTP_409_CONFLICT, "At least one active super_admin is required"
         ) from e
-    await session.commit()
+    session.commit()
     return UserOut.model_validate(user)
 
 
 @router.get("/metrics/auth")
-async def auth_metrics_endpoint(_: AdminUser, ctx: Ctx, session: Session) -> AuthMetrics:
-    return await auth_metrics(session, ctx.clock())
+def auth_metrics_endpoint(_: AdminUser, ctx: Ctx, session: Session) -> AuthMetrics:
+    return auth_metrics(session, ctx.clock())

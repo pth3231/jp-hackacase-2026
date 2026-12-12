@@ -1,12 +1,15 @@
-from collections.abc import AsyncIterator, Callable
+from collections.abc import Callable
+from functools import lru_cache
 from typing import Annotated
 
-from fastapi import Depends, HTTPException, Request, status
+from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session as SqlSession
 
-from app.auth.service import Context
+from app.auth.service import Context, context_for
+from app.core.config import settings
+from app.db.session import get_db
 from app.domain.roles import ADMIN_ROLES, Role
 from app.models import User
 
@@ -16,23 +19,26 @@ UNAUTHORIZED = HTTPException(
 )
 
 
-def get_ctx(request: Request) -> Context:
-    ctx: Context | None = request.app.state.ctx
+@lru_cache
+def _default_ctx() -> Context | None:
+    try:
+        return context_for(settings)
+    except ValueError:  # secrets missing or too short
+        return None
+
+
+def get_ctx() -> Context:
+    ctx = _default_ctx()
     if ctx is None:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Authentication is not configured")
     return ctx
 
 
-async def get_session(request: Request) -> AsyncIterator[AsyncSession]:
-    async with request.app.state.sessions() as session:
-        yield session
-
-
 Ctx = Annotated[Context, Depends(get_ctx)]
-Session = Annotated[AsyncSession, Depends(get_session)]
+Session = Annotated[SqlSession, Depends(get_db)]
 
 
-async def current_user(
+def current_user(
     creds: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
     ctx: Ctx,
     session: Session,
@@ -43,7 +49,7 @@ async def current_user(
     user_id = ctx.tokens.decode(creds.credentials)
     if user_id is None:
         raise UNAUTHORIZED
-    user = (await session.execute(select(User).where(User.id == user_id))).scalar_one_or_none()
+    user = session.execute(select(User).where(User.id == user_id)).scalar_one_or_none()
     if user is None or not user.is_active:
         raise UNAUTHORIZED
     return user

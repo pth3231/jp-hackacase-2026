@@ -32,6 +32,7 @@ dev = [
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
 addopts = "-q"
 markers = ["docker: needs the Docker daemon (testcontainers); skipped by the pre-commit hook"]
@@ -55,7 +56,6 @@ files = ["app", "tests", "scripts"]
 
 [tool.coverage.run]
 source = ["app"]
-concurrency = ["greenlet", "thread"]  # SQLAlchemy async runs in greenlets
 
 [tool.coverage.report]
 fail_under = 80

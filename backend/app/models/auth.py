@@ -13,8 +13,9 @@ from sqlalchemy import (
     Text,
 )
 from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column
 
+from app.db.base import Base
 from app.domain.roles import Role
 
 ROLES = ", ".join(f"'{r.value}'" for r in Role)
@@ -32,10 +33,6 @@ EVENTS = (
 
 def _values(e: type[Role]) -> list[str]:
     return [m.value for m in e]
-
-
-class Base(DeclarativeBase):
-    pass
 
 
 class User(Base):

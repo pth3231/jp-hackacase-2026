@@ -30,8 +30,8 @@ async def test_signup_cannot_choose_a_role(env: Env) -> None:
 
 async def test_signup_stores_an_argon2id_hash_never_the_password(env: Env) -> None:
     await env.client.post(SIGNUP, json=body())
-    async with env.sessions() as s:
-        stored = (await s.execute(text("SELECT password_hash FROM users"))).scalar_one()
+    with env.sessions() as s:
+        stored = s.execute(text("SELECT password_hash FROM users")).scalar_one()
     assert stored.startswith("$argon2id$") and PASSWORD not in stored
 
 
@@ -104,9 +104,9 @@ async def test_me_rejects_missing_garbage_expired_and_tampered_tokens(env: Env) 
 
 async def test_a_deactivated_user_loses_access_immediately(env: Env) -> None:
     email, token = await env.make_user(Role.shipper)
-    async with env.sessions() as s:
-        await s.execute(text("UPDATE users SET is_active = false"))
-        await s.commit()
+    with env.sessions() as s:
+        s.execute(text("UPDATE users SET is_active = false"))
+        s.commit()
     assert (await env.client.get(ME, headers=bearer(token))).status_code == 401
     r = await env.client.post(SIGNIN, json={"email": email, "password": PASSWORD})
     assert r.status_code == 401

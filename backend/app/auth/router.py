@@ -19,10 +19,10 @@ def _token(ctx: service.Context, user: User) -> TokenOut:
 
 
 @router.post("/signup", status_code=status.HTTP_201_CREATED)
-async def signup(body: SignupIn, ctx: Ctx, session: Session) -> TokenOut:
+def signup(body: SignupIn, ctx: Ctx, session: Session) -> TokenOut:
     """Public sign-up always creates a shipper. Other roles are provisioned by a super_admin."""
     try:
-        user = await service.create_user(
+        user = service.create_user(
             session,
             ctx,
             email=body.email,
@@ -35,19 +35,19 @@ async def signup(body: SignupIn, ctx: Ctx, session: Session) -> TokenOut:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from e
     except service.EmailTaken as e:
         raise HTTPException(status.HTTP_409_CONFLICT, "Could not create this account") from e
-    await session.commit()
+    session.commit()
     return _token(ctx, user)
 
 
 @router.post("/signin")
-async def signin(body: SigninIn, ctx: Ctx, session: Session) -> TokenOut:
-    user = await service.authenticate(session, ctx, body.email, body.password)
-    await session.commit()  # failures are persisted too (counters, lockout, events)
+def signin(body: SigninIn, ctx: Ctx, session: Session) -> TokenOut:
+    user = service.authenticate(session, ctx, body.email, body.password)
+    session.commit()  # failures are persisted too (counters, lockout, events)
     if user is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Incorrect email or password")
     return _token(ctx, user)
 
 
 @router.get("/me")
-async def me(user: CurrentUser) -> UserOut:
+def me(user: CurrentUser) -> UserOut:
     return UserOut.model_validate(user)

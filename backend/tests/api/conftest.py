@@ -8,14 +8,16 @@ import httpx
 import pytest
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
-from testcontainers.postgres import PostgresContainer  # noqa: I001
+from sqlalchemy import create_engine, text
+from sqlalchemy.orm import Session, sessionmaker
+from testcontainers.community.postgres import PostgresContainer
 
 from app.auth import service
-from app.config import Settings
+from app.auth.deps import get_ctx
+from app.core.config import Settings
+from app.db.session import get_db
 from app.domain.roles import Role
-from app.main import create_app
+from app.main import app
 
 ROOT = Path(__file__).resolve().parents[2]
 PEPPER = "test-pepper-" + "x" * 30
@@ -40,17 +42,17 @@ class FakeClock:
 class Env:
     client: httpx.AsyncClient
     clock: FakeClock
-    sessions: async_sessionmaker[AsyncSession]
+    sessions: sessionmaker[Session]
     settings: Settings
 
     async def make_user(self, role: Role, email: str | None = None) -> tuple[str, str]:
         """Create a user directly in the DB; returns (email, bearer token)."""
         email = email or f"{role.value}-{uuid.uuid4().hex[:6]}@example.com"
-        async with self.sessions() as s:
-            user = await service.create_user(
+        with self.sessions() as s:
+            user = service.create_user(
                 s, self.ctx, email=email, password=PASSWORD, display_name=role.value, role=role
             )
-            await s.commit()
+            s.commit()
             token = self.ctx.tokens.issue(user.id)
         return email, token
 
@@ -85,13 +87,22 @@ async def env(pg_url: str) -> AsyncIterator[Env]:
         auth_argon_memory_cost=8,
         auth_argon_parallelism=1,
     )
-    engine = create_async_engine(pg_url)
-    async with engine.begin() as conn:
-        await conn.execute(text("TRUNCATE auth_events, users RESTART IDENTITY CASCADE"))
+    engine = create_engine(pg_url)
+    with engine.begin() as conn:
+        conn.execute(text("TRUNCATE auth_events, users RESTART IDENTITY CASCADE"))
     clock = FakeClock()
-    app = create_app(settings, clock=clock)
+    sessions = sessionmaker(engine, expire_on_commit=False)
+    ctx = service.context_for(settings, clock)
+
+    def override_db() -> Iterator[Session]:
+        with sessions() as session:
+            yield session
+
+    app.dependency_overrides[get_db] = override_db
+    app.dependency_overrides[get_ctx] = lambda: ctx
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://test"
     ) as client:
-        yield Env(client, clock, async_sessionmaker(engine, expire_on_commit=False), settings)
-    await engine.dispose()
+        yield Env(client, clock, sessions, settings)
+    app.dependency_overrides.clear()
+    engine.dispose()
