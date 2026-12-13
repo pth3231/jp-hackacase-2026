@@ -701,6 +701,8 @@ export interface components {
             /** Legs */
             legs: components["schemas"]["ShipmentLegOut"][];
             next_step: components["schemas"]["ScanStep"] | null;
+            /** Next Vehicle */
+            next_vehicle: string | null;
             /**
              * Pickup At
              * Format: date-time

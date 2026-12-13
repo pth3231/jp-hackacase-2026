@@ -13,8 +13,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MapPin, Package, Route } from "lucide-react-native";
 
-import type { Order } from "../../shared/shipment";
-import type { Session } from "./api";
+import type { Order, Session } from "./api";
 import { fetchDemoRoute } from "./api";
 import { decodeGooglePolyline } from "./google-polyline";
 import {

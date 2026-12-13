@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     auth_token_ttl_minutes: int = 30
     qr_secret: SecretStr = SecretStr("")  # >= 32 chars; no QR codes and no scanning until set
     google_routes_api_key: SecretStr = SecretStr("")
+    # LINE Messaging API push to one demo phone; nothing is sent unless both are set.
+    line_channel_access_token: SecretStr = SecretStr("")
+    line_demo_user_id: str = ""
     cors_origins: str = ""  # comma-separated browser origins allowed to call the API (dev only)
     auth_cookie_secure: bool = True  # set false only for plain-http local runs
     auth_argon_time_cost: int = 3

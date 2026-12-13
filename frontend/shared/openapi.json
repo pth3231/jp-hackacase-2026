@@ -508,6 +508,17 @@
               }
             ]
           },
+          "next_vehicle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Vehicle"
+          },
           "pickup_at": {
             "format": "date-time",
             "title": "Pickup At",
@@ -546,7 +557,8 @@
           "pickup_at",
           "eta",
           "legs",
-          "next_step"
+          "next_step",
+          "next_vehicle"
         ],
         "title": "DriverShipmentOut",
         "type": "object"

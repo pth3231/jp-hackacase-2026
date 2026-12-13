@@ -46,3 +46,15 @@ test("asks for camera permission and shows a notice when denied", async () => {
   expect(mockRequest).toHaveBeenCalled();
   mockDenied = false;
 });
+
+test("after a result it ignores the camera until asked to scan again", async () => {
+  const verifyScan = jest.fn().mockResolvedValue({ ok: false, reason: "replay" });
+  await render(<ScanScreen verifyScan={verifyScan} />);
+  await fireEvent.press(screen.getByTestId("camera"));
+  await screen.findByRole("alert");
+  await fireEvent.press(screen.getByTestId("camera"));
+  expect(verifyScan).toHaveBeenCalledTimes(1);
+  await fireEvent.press(screen.getByRole("button", { name: "Scan again" }));
+  await fireEvent.press(screen.getByTestId("camera"));
+  expect(verifyScan).toHaveBeenCalledTimes(2);
+});

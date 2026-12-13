@@ -115,3 +115,70 @@ export async function fetchDemoRoute(apiUrl: string, token: string): Promise<Rou
   if (!isRouteGeometry(body)) throw new Error("The server returned invalid route data.");
   return body;
 }
+
+type DriverShipment = components["schemas"]["DriverShipmentOut"];
+type ScanStep = components["schemas"]["ScanStep"];
+
+/** One of the driver's shipments, in the shape the screens show. */
+export type Order = {
+  id: string;
+  ref: string;
+  from: string;
+  to: string;
+  status: DriverShipment["status"];
+  eta: string;
+  size: string;
+  quantity: number;
+  zone: string;
+  nextStep: ScanStep | null;
+  nextVehicle: string | null;
+};
+
+async function call(url: string, init: RequestInit): Promise<Response> {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => {
+    ctl.abort();
+  }, DEFAULT_TIMEOUT_MS);
+  try {
+    return await fetch(url, { ...init, signal: ctl.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function fetchDriverShipments(apiUrl: string, token: string): Promise<Order[]> {
+  const res = await call(`${apiUrl}/api/driver/shipments`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const body: unknown = await res.json();
+  if (!res.ok || !Array.isArray(body)) throw new Error("Could not load your shipments.");
+  return (body as DriverShipment[]).map((s) => ({
+    id: s.id,
+    ref: s.ref,
+    from: s.legs[0]?.from_name ?? "",
+    to: s.legs[s.legs.length - 1]?.to_name ?? "",
+    status: s.status,
+    eta: new Date(s.eta).toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" }),
+    size: s.size,
+    quantity: s.quantity,
+    zone: s.temp_zone,
+    nextStep: s.next_step,
+    nextVehicle: s.next_vehicle,
+  }));
+}
+
+export async function postScan(
+  apiUrl: string,
+  token: string,
+  scan: components["schemas"]["ScanIn"],
+): Promise<{ ok: true } | { ok: false; reason: string }> {
+  const res = await call(`${apiUrl}/api/scans`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify(scan),
+  });
+  if (res.ok) return { ok: true };
+  const body: unknown = await res.json().catch(() => null);
+  const detail = typeof body === "object" && body !== null && "detail" in body ? body.detail : null;
+  return { ok: false, reason: typeof detail === "string" ? detail : "rejected" };
+}

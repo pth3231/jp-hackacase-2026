@@ -87,86 +87,33 @@ const stageOf: Partial<Record<ShipmentStatus, number>> = {
   in_transit: 3,
   delivered: stages.length,
 };
-const demoTimes = ["09:12", "09:40", "13:41"];
+// The status whose logged time each stage shows.
+const stageStatus: ShipmentStatus[] = [
+  "reserved",
+  "assigned",
+  "picked_up",
+  "in_transit",
+  "delivered",
+];
 
 /** null when the shipment is off the happy path (bumped, cancelled, failed, exception, draft). */
 export function trackingTimeline(
   status: ShipmentStatus,
   eta: string,
+  times: Partial<Record<ShipmentStatus, string>> = {},
 ): Step[] | null {
   const at = stageOf[status];
   if (at === undefined) return null;
   return stages.map((label, i) => ({
     label,
     time:
-      i < at ? (demoTimes[i] ?? "") : i === at && i === 3 ? `ETA ${eta}` : "",
+      i < at
+        ? (times[stageStatus[i] ?? status] ?? "")
+        : i === at && i === 3
+          ? `ETA ${eta}`
+          : "",
     state: i < at ? "done" : i === at ? "current" : "todo",
   }));
 }
-
-// Synthetic demo data (the case, places and figures are fictional). Replace with API data later.
-export type Order = {
-  id: string;
-  ref: string;
-  from: string;
-  to: string;
-  direction: "outbound" | "return";
-  status: ShipmentStatus;
-  eta: string;
-  km: number;
-  cod: number;
-  zone: "ambient" | "chilled" | "frozen";
-};
-
-export const orders: Order[] = [
-  {
-    id: "1",
-    ref: "KB-2041",
-    from: "Shin-Kiba Cross-dock",
-    to: "Tachikawa Hub",
-    direction: "outbound",
-    status: "awaiting_pickup",
-    eta: "14:20",
-    km: 49.5,
-    cod: 8500,
-    zone: "chilled",
-  },
-  {
-    id: "2",
-    ref: "KB-2042",
-    from: "Tachikawa Hub",
-    to: "Shin-Kiba Cross-dock",
-    direction: "return",
-    status: "in_transit",
-    eta: "15:05",
-    km: 49.5,
-    cod: 0,
-    zone: "ambient",
-  },
-  {
-    id: "3",
-    ref: "KB-2043",
-    from: "Ome Base",
-    to: "Shin-Kiba Cross-dock",
-    direction: "return",
-    status: "delivered",
-    eta: "11:40",
-    km: 83.3,
-    cod: 3200,
-    zone: "ambient",
-  },
-  {
-    id: "4",
-    ref: "KB-2044",
-    from: "Okutama Depot",
-    to: "Tachikawa Hub",
-    direction: "return",
-    status: "bumped",
-    eta: "16:30",
-    km: 39.9,
-    cod: 0,
-    zone: "frozen",
-  },
-];
 
 export const yen = (n: number): string => `¥${n.toLocaleString("en-US")}`;
