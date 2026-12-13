@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>帰り便 電話予約</title>
+<style>
+  body { max-width: 32rem; margin: auto; padding: 1rem; font-size: 1.25rem; font-family: sans-serif; }
+  button, input { font: inherit; padding: .75rem 1rem; }
+  input { width: 100%; box-sizing: border-box; margin: .5rem 0; }
+  #log p { padding: .5rem .75rem; border: 1px solid; border-radius: .5rem; }
+</style>
+<h1>帰り便 電話予約</h1>
+<button id="start">通話を始める</button>
+<button id="talk" disabled>話す</button>
+<form id="form"><input id="text" aria-label="入力でも話せます" placeholder="入力でも話せます" disabled></form>
+<div id="log" aria-live="polite"></div>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let call = null;
+  function show(who, words) {
+    const p = document.createElement("p");
+    p.textContent = who + "：" + words;
+    $("log").prepend(p);
+  }
+  function speak(words) {
+    show("受付", words);
+    if (!window.speechSynthesis) return;
+    speechSynthesis.cancel();
+    const voice = new SpeechSynthesisUtterance(words);
+    voice.lang = "ja-JP";
+    speechSynthesis.speak(voice);
+  }
+  async function post(path, body) {
+    const res = await fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) throw new Error(String(res.status));
+    return res.json();
+  }
+  async function say(words) {
+    if (!words.trim() || !call) return;
+    show("お客様", words);
+    try {
+      speak((await post("/calls/" + call, { text: words })).reply);
+    } catch {
+      speak("通話が切れました。もう一度「通話を始める」を押してください。");
+    }
+  }
+  $("start").onclick = async () => {
+    try {
+      const started = await post("/calls", {});
+      call = started.id;
+      $("log").textContent = "";
+      $("text").disabled = false;
+      $("talk").disabled = !Recognition;
+      speak(started.reply);
+    } catch {
+      speak("ただいまつながりません。");
+    }
+  };
+  $("talk").onclick = () => {
+    speechSynthesis.cancel();
+    const ear = new Recognition();
+    ear.lang = "ja-JP";
+    ear.onresult = (e) => say(e.results[0][0].transcript);
+    ear.onerror = () => speak("聞き取れませんでした。もう一度お願いします。");
+    ear.start();
+  };
+  $("form").onsubmit = (e) => {
+    e.preventDefault();
+    say($("text").value);
+    $("text").value = "";
+  };
+</script>
+</html>
