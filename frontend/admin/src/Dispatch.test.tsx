@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { it, expect, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import { App } from "./App";
@@ -79,6 +79,21 @@ it("searches, opens a booking, previews a document and verifies payment", async 
   expect(screen.getAllByText("Preview")).toHaveLength(1);
   fireEvent.click(screen.getByText("Preview"));
   expect(await screen.findByTitle("Print preview")).toBeVisible();
+  const frame = screen.getByTitle<HTMLIFrameElement>("Print preview");
+  const print = vi.fn();
+  Object.defineProperty(frame.contentWindow, "print", { value: print, configurable: true });
+  fireEvent.click(screen.getByRole("button", { name: "Print preview" }));
+  expect(print).toHaveBeenCalledOnce();
+  const saved: string[] = [];
+  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    saved.push(this.download);
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Download PDF" }));
+  await waitFor(() => {
+    expect(saved).toEqual(["INV-1.pdf"]);
+  });
   fireEvent.click(screen.getByText("Confirm verified payment"));
   expect(await screen.findByText(/· paid/)).toBeVisible();
   expect(screen.getAllByText("Preview")).toHaveLength(2);
