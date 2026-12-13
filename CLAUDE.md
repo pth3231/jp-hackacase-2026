@@ -22,7 +22,7 @@ Backend modules follow the architecture diagram: auth, route & schedule, booking
 
 Prefer the scripts (work from any directory): `scripts/setup.sh` (once), `scripts/test.sh [--fast] [backend|admin|LINE|mobile|e2e]`, `scripts/build.sh`, `scripts/run.sh [backend admin LINE]`, `scripts/run.sh mobile`, or `scripts/run.sh --clean [--docker]` (stop stray dev processes). Per-app commands below.
 
-Local services: `docker compose up -d` (PostgreSQL 16, S3 emulator `adobe/s3mock`; MinIO images are no longer pullable). Env vars: copy `.env.example` to `.env`. Auth needs `AUTH_PEPPER` and `AUTH_JWT_SECRET` (each >= 32 chars; auth routes answer 503 until set; changing the pepper invalidates all password hashes); optional `AUTH_TOKEN_TTL_MINUTES`.
+Local services: `docker compose up -d` (PostgreSQL 16, S3 emulator `adobe/s3mock`; MinIO images are no longer pullable). Env vars: copy `.env.example` to `.env`. Auth needs `AUTH_PEPPER` and `AUTH_JWT_SECRET` (each >= 32 chars; auth routes answer 503 until set; changing the pepper invalidates all password hashes); optional `AUTH_TOKEN_TTL_MINUTES`. QR codes and `/api/scans` need `QR_SECRET` (>= 32 chars).
 First `super_admin`: set `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD`, then `cd backend && uv run python -m scripts.bootstrap_admin` (no-op if one exists). Public sign-up creates shippers only; a `super_admin` provisions every other role.
 
 | Where | Install | Test | Single test | Lint / types |

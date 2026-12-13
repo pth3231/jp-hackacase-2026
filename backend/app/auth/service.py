@@ -12,6 +12,7 @@ from app.auth.tokens import TokenCodec
 from app.core.config import Settings
 from app.domain.lockout import after_failure, is_locked
 from app.domain.password import PasswordHasher, validate_password
+from app.domain.qr import MIN_SECRET_LENGTH, QrCodec
 from app.domain.roles import Role
 from app.models import AuthEvent, User
 
@@ -42,6 +43,7 @@ class Context:
     hasher: PasswordHasher
     tokens: TokenCodec
     cookie_secure: bool = True
+    qr: QrCodec | None = None
 
     @cached_property
     def dummy_hash(self) -> str:
@@ -50,7 +52,9 @@ class Context:
 
 
 def context_for(settings: Settings, clock: Callable[[], datetime] = _now) -> Context:
+    secret = settings.qr_secret.get_secret_value()
     return Context(
+        qr=QrCodec(secret) if len(secret) >= MIN_SECRET_LENGTH else None,
         clock=clock,
         cookie_secure=settings.auth_cookie_secure,
         hasher=PasswordHasher(

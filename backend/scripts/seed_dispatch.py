@@ -2,9 +2,11 @@
 
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
+from app.domain.roles import Role
+from app.models import User
 from app.models.dispatch import Hub, Leg, Trip, Vehicle
 
 
@@ -59,8 +61,19 @@ def seed(s: Session, now: datetime) -> None:
     s.flush()
 
 
+def assign_driver(s: Session) -> str | None:
+    """Demo only: one driver (first by email) takes every trip that has none. Returns who."""
+    driver = s.scalar(select(User).where(User.role == Role.delivery).order_by(User.email))
+    if driver is None:
+        return None
+    s.execute(update(Trip).where(Trip.driver_id.is_(None)).values(driver_id=driver.id))
+    return driver.email
+
+
 if __name__ == "__main__":
     from app.db.session import SessionLocal
 
     with SessionLocal.begin() as session:
         seed(session, datetime.now(UTC))
+        email = assign_driver(session)
+    print(f"Trips driven by {email}" if email else "No driver yet: run seed_drivers, then re-run")

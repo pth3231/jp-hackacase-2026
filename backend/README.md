@@ -16,6 +16,18 @@ sqlalchemy.url. Verify the target before applying revisions. The empty
 in app/models/__init__.py for autogeneration. See the root README for
 the shared OpenAPI workflow and development scripts.
 
+## Scanning (#34)
+
+Migrate through 0006 and set `QR_SECRET` (>= 32 chars). Run `scripts.seed_drivers`
+before `scripts.seed_dispatch`: the latter gives every trip without a driver the
+first driver by email and prints who that is (safe to re-run).
+
+The shipper's booking carries `qr_token`. A driver sends `POST /api/scans` with
+`token`, `step`, `vehicle` and optionally `location`. Steps: `pickup`, then
+`hub_in` and `hub_out` wherever the vehicle changes, then `delivery`. A rejected
+scan is stored and answers 400 (`invalid_token`, `expired_token`), 403
+(`wrong_driver`, `wrong_vehicle`) or 409 (`wrong_state`, `replay`).
+
 ## Orders and dispatch (#31)
 
 The existing shipment API accepts one goods line per booking. Order ownership is

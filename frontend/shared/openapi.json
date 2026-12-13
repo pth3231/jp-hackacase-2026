@@ -1137,15 +1137,26 @@
               }
             ]
           },
+          "step": {
+            "$ref": "#/components/schemas/ScanStep"
+          },
           "token": {
             "maxLength": 2000,
             "minLength": 1,
             "title": "Token",
             "type": "string"
+          },
+          "vehicle": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Vehicle",
+            "type": "string"
           }
         },
         "required": [
-          "token"
+          "token",
+          "step",
+          "vehicle"
         ],
         "title": "ScanIn",
         "type": "object"

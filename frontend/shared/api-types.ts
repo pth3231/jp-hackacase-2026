@@ -939,8 +939,11 @@ export interface components {
         /** ScanIn */
         ScanIn: {
             location?: components["schemas"]["Location"] | null;
+            step: components["schemas"]["ScanStep"];
             /** Token */
             token: string;
+            /** Vehicle */
+            vehicle: string;
         };
         /** ScanOut */
         ScanOut: {
