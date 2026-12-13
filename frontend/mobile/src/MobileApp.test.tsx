@@ -401,62 +401,114 @@ describe("signed in (same shell as the web app)", () => {
     expect(screen.getByText("Ome · Return run")).toBeTruthy();
   });
 
+  const handle = () => screen.getByTestId("route-sheet-handle");
+  const layOutSheet = () =>
+    fireEvent(screen.getByTestId("route-orders-sheet"), "layout", {
+      nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 800 } },
+    });
+  const listPadding = () =>
+    screen.getByTestId("route-orders-list").props.contentContainerStyle as unknown;
+  const screenReader = (actionName: "increment" | "decrement") =>
+    fireEvent(handle(), "accessibilityAction", { nativeEvent: { actionName } });
+  const touch = (pageY: number, time: number) => ({
+    nativeEvent: { touches: [{}] },
+    persist: () => undefined,
+    touchHistory: {
+      indexOfSingleActiveTouch: 0,
+      mostRecentTimeStamp: time,
+      numberActiveTouches: 1,
+      touchBank: [
+        {
+          touchActive: true,
+          startPageX: 0,
+          startPageY: 600,
+          startTimeStamp: 0,
+          currentPageX: 0,
+          currentPageY: pageY,
+          currentTimeStamp: time,
+          previousPageX: 0,
+          previousPageY: 600,
+          previousTimeStamp: 0,
+        },
+      ],
+    },
+  });
+  // fireEvent skips views that claim a gesture only on move, so call the handlers
+  // React Native would: those of the nearest view up from the handle that has them.
+  const dragTo = async (pageY: number, from = handle()) => {
+    let view = from;
+    while (!view.props["onResponderRelease"] && view.parent) view = view.parent;
+    const responder = view.props as Record<string, (event: unknown) => void>;
+    await act(() => {
+      responder["onMoveShouldSetResponder"]?.(touch(600, 1));
+      responder["onResponderGrant"]?.(touch(600, 2));
+      responder["onResponderMove"]?.(touch(pageY, 500));
+      responder["onResponderRelease"]?.(touch(pageY, 501));
+    });
+  };
+
   test("dragging the handle opens the order panel fully or lowers it to a peek", async () => {
     jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(true);
     await signedIn();
-    await fireEvent(screen.getByTestId("route-orders-sheet"), "layout", {
-      nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 800 } },
-    });
-    const touch = (pageY: number, time: number) => ({
-      nativeEvent: { touches: [{}] },
-      persist: () => undefined,
-      touchHistory: {
-        indexOfSingleActiveTouch: 0,
-        mostRecentTimeStamp: time,
-        numberActiveTouches: 1,
-        touchBank: [
-          {
-            touchActive: true,
-            startPageX: 0,
-            startPageY: 600,
-            startTimeStamp: 0,
-            currentPageX: 0,
-            currentPageY: pageY,
-            currentTimeStamp: time,
-            previousPageX: 0,
-            previousPageY: 600,
-            previousTimeStamp: 0,
-          },
-        ],
-      },
-    });
-    const handle = () => screen.getByTestId("route-sheet-handle");
+    await layOutSheet();
     // Collapsed, the panel is pushed 520 down, so the list needs that much room to scroll.
-    expect(screen.getByTestId("route-orders-list").props.contentContainerStyle).toEqual({
-      paddingBottom: 520,
-    });
-    // fireEvent skips views that claim a gesture only on move, so call the handlers
-    // React Native would: those of the nearest view up from the handle that has them.
-    const dragTo = async (pageY: number) => {
-      let view = handle();
-      while (!view.props["onResponderRelease"] && view.parent) view = view.parent;
-      const responder = view.props as Record<string, (event: unknown) => void>;
-      await act(() => {
-        responder["onMoveShouldSetResponder"]?.(touch(600, 1));
-        responder["onResponderGrant"]?.(touch(600, 2));
-        responder["onResponderMove"]?.(touch(pageY, 500));
-        responder["onResponderRelease"]?.(touch(pageY, 501));
-      });
-    };
+    expect(listPadding()).toEqual({ paddingBottom: 520 });
 
     await dragTo(100);
     expect(handle().props.accessibilityValue).toMatchObject({ now: 3 });
 
     await dragTo(1600);
     expect(handle().props.accessibilityValue).toMatchObject({ now: 0 });
-    expect(screen.getByTestId("route-orders-list").props.contentContainerStyle).toEqual({
-      paddingBottom: 700,
-    });
+    expect(listPadding()).toEqual({ paddingBottom: 700 });
+  });
+
+  test("dragging the header moves the order panel like the handle does", async () => {
+    jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(true);
+    await signedIn();
+    await layOutSheet();
+    const header = () => screen.getByRole("header", { name: "Orders" });
+
+    await dragTo(100, header());
+    expect(handle().props.accessibilityValue).toMatchObject({ now: 3 });
+  });
+
+  test("screen reader actions reach all four positions and the list scrolls at each", async () => {
+    jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(true);
+    await signedIn();
+    await layOutSheet();
+    const seen: [unknown, unknown][] = [];
+    const note = () => {
+      const value = handle().props.accessibilityValue as { now: number };
+      seen.push([value.now, listPadding()]);
+    };
+
+    await screenReader("decrement");
+    note();
+    for (let i = 0; i < 3; i++) {
+      await screenReader("increment");
+      note();
+    }
+    expect(seen.map(([position]) => position)).toEqual([0, 1, 2, 3]);
+    // The list is padded by how far the panel is pushed down, less at each step up.
+    const paddings = seen.map(([, p]) => (p as { paddingBottom: number }).paddingBottom);
+    expect(paddings).toEqual([...paddings].sort((a, b) => b - a));
+    expect(new Set(paddings).size).toBe(4);
+
+    await screenReader("decrement");
+    expect(handle().props.accessibilityValue).toMatchObject({ now: 2 });
+  });
+
+  test("closing an order returns the panel to where it was", async () => {
+    jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(true);
+    await signedIn();
+    await layOutSheet();
+    await screenReader("increment");
+    expect(handle().props.accessibilityValue).toMatchObject({ now: 2 });
+
+    await fireEvent.press(screen.getByRole("button", { name: /KB-2041/ }));
+    await press("button", "Back to orders");
+
+    expect(handle().props.accessibilityValue).toMatchObject({ now: 2 });
   });
 
   test("shows Google Routes configuration errors instead of drawing a fallback line", async () => {
