@@ -16,12 +16,21 @@ const SEARCHED = new Set(
   "origin destination ready zone size quantity weight volume goods reservation".split(" "),
 );
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Tokyo" });
-export function Booking({ name, close }: { name: string; close: () => void }) {
+export function Booking({
+  name,
+  close,
+  show,
+}: {
+  name: string;
+  close: () => void;
+  show?: (id: string) => void;
+}) {
   const [routes, setRoutes] = useState<Option[] | null>(null);
   const [hubs, setHubs] = useState<Schema["HubOut"][]>([]);
   const [recent, setRecent] = useState<Schema["ShipmentOut"][]>([]);
   const [choice, setChoice] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [booked, setBooked] = useState("");
   const [message, setMessage] = useState("");
   const [quote, setQuote] = useState<Schema["PriceOut"] | null>(null);
   const [duplicate, setDuplicate] = useState(false);
@@ -69,6 +78,7 @@ export function Booking({ name, close }: { name: string; close: () => void }) {
     setQuote(null);
     setDuplicate(false);
     setMessage("");
+    setBooked("");
     key.current = "";
   }
   async function find(form: HTMLFormElement) {
@@ -164,6 +174,7 @@ export function Booking({ name, close }: { name: string; close: () => void }) {
       const placed = (await res.json()) as Schema["ShipmentDetailOut"];
       setRecent((old) => [placed, ...old.filter((x) => x.id !== placed.id)]);
       reset();
+      setBooked(placed.id);
       setMessage("Booked " + placed.ref + " · ¥" + placed.price_yen.toLocaleString());
     } catch {
       setMessage("Connection interrupted. Retry without editing the order.");
@@ -347,6 +358,17 @@ export function Booking({ name, close }: { name: string; close: () => void }) {
             <p>
               Estimated fare ¥{quote.price_yen.toLocaleString()} · Final price checked at booking
             </p>
+          )}
+          {booked && show && (
+            <button
+              type="button"
+              className={button}
+              onClick={() => {
+                show(booked);
+              }}
+            >
+              Show QR code
+            </button>
           )}
           <button disabled={!selected} className={button}>
             {duplicate

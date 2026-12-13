@@ -38,6 +38,10 @@ VAN_LOOPS = {
 }
 
 
+# docs/context/product-decisions.md C2.
+CARRIERS = {"truck": "Asagiri Transport", "van": "Hakusan Delivery"}
+
+
 def seed(s: Session, now: datetime) -> None:
     if s.scalar(select(Vehicle.id).limit(1)):
         return
@@ -67,6 +71,7 @@ def seed(s: Session, now: datetime) -> None:
             max_grams=1000000,
             max_litres=5000,
             pallets=3,
+            carrier=CARRIERS["van" if code.startswith("V") else "truck"],
         )
 
     def trip(v: Vehicle, route: str, direction: str, hours: int, stops: list[str]) -> None:

@@ -5,7 +5,7 @@ from datetime import date, datetime
 from enum import StrEnum
 from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 from app.domain.goods import GoodsCategory, Reservation, check_goods
 from app.domain.shipment_state import ScanStep, ShipmentStatus
@@ -294,3 +294,30 @@ class RouteOption(Out):
     last_mile: Annotated[HubPickup | Van, Field(discriminator="mode")]
     price: PriceOut
     legs: list[OptionLeg]
+
+
+class DriverVehicleOut(Out):
+    code: str
+    kind: str
+    zone: str
+
+
+class TripIn(In):
+    vehicle: str = Field(min_length=1, max_length=20)
+    stops: list[str] = Field(min_length=2, max_length=10)  # hub codes, in driving order
+    departs_at: AwareDatetime
+    direction: Direction
+
+
+class TripLegOut(Out):
+    from_name: str
+    to_name: str
+    departs_at: datetime
+    arrives_at: datetime
+
+
+class DriverTripOut(Out):
+    id: uuid.UUID
+    vehicle: str
+    direction: Direction
+    legs: list[TripLegOut]

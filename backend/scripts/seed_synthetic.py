@@ -17,14 +17,14 @@ from sqlalchemy.orm import Session
 
 from app.auth import service
 from app.core.config import settings
-from app.domain.geo import leg_km
 from app.domain.goods import GoodsCategory, Reservation
 from app.domain.roles import Role
+from app.domain.schedule import plan
 from app.models import User
 from app.models.dispatch import Hub, Leg, Trip, Vehicle
 from app.shipments import orders
 from app.shipments.schemas import BookingIn, HubPickup, SelfDrop, SizeClass, TempZone
-from scripts.seed_dispatch import VAN_LOOPS
+from scripts.seed_dispatch import CARRIERS, VAN_LOOPS
 
 DAYS = 5
 JST = ZoneInfo("Asia/Tokyo")
@@ -39,12 +39,33 @@ BASES = [
     ("H-AKI", "五日市", 35.733, 139.217),
     ("H-OKU", "奥多摩", 35.809, 139.097),
     ("H-NII", "新潟", 37.916, 139.036),
+    ("H-YOK", "横浜", 35.466, 139.622),
+    ("H-ATS", "厚木", 35.443, 139.362),
+    ("H-ODA", "小田原", 35.256, 139.160),
+    ("H-KOF", "甲府", 35.667, 138.569),
+    ("H-OMI", "大宮", 35.906, 139.624),
+    ("H-KUM", "熊谷", 36.140, 139.389),
+    ("H-TAK", "高崎", 36.322, 139.013),
+    ("H-CHB", "秩父", 35.992, 139.085),
+    ("H-UTS", "宇都宮", 36.559, 139.898),
+    ("H-CHI", "千葉", 35.613, 140.113),
+    ("H-NAR", "成田", 35.777, 140.318),
+    ("H-TSU", "土浦", 36.079, 140.205),
 ]
 
 LOOPS = VAN_LOOPS | {
     "H-OTA": [("S-KAMA", "蒲田", 35.562, 139.716), ("S-OMOR", "大森", 35.588, 139.728)],
     "H-ITA": [("S-AKAB", "赤羽", 35.778, 139.721), ("S-NARI", "成増", 35.777, 139.631)],
     "H-TAC": [("S-KUNI", "国立", 35.699, 139.446), ("S-AKIS", "昭島", 35.705, 139.353)],
+    "H-YOK": [("S-KANN", "関内", 35.444, 139.637), ("S-TSUR", "鶴見", 35.508, 139.676)],
+    "H-ODA": [("S-HAKO", "箱根湯本", 35.233, 139.104), ("S-KOZU", "国府津", 35.281, 139.213)],
+    "H-KOF": [("S-ISAW", "石和温泉", 35.660, 138.636), ("S-RYUO", "竜王", 35.667, 138.515)],
+    "H-OMI": [("S-URAW", "浦和", 35.859, 139.657), ("S-KWGE", "川越", 35.907, 139.483)],
+    "H-TAK": [("S-MAEB", "前橋", 36.383, 139.073), ("S-SHIB", "渋川", 36.497, 139.000)],
+    "H-CHB": [("S-NAGA", "長瀞", 36.114, 139.109), ("S-OGAN", "小鹿野", 36.017, 139.008)],
+    "H-UTS": [("S-KANU", "鹿沼", 36.567, 139.745), ("S-MOKA", "真岡", 36.440, 140.013)],
+    "H-CHI": [("S-FUNA", "船橋", 35.695, 139.985), ("S-KISA", "木更津", 35.376, 139.917)],
+    "H-NAR": [("S-SAKU", "佐倉", 35.724, 140.224), ("S-CHOS", "銚子", 35.735, 140.827)],
 }
 
 # route, stops outbound, departure out / back (JST), one temperature zone per truck
@@ -54,6 +75,13 @@ TRUNKS = [
     ("T2", ["H-OTA", "H-HAC", "H-AKI"], time(6, 30), time(13, 0),
      ["ambient", "chilled", "controlled"]),
     ("T3", ["H-ITA", "H-TAC"], time(7, 0), time(15, 0), ["ambient", "chilled"]),
+    ("T5", ["H-OTA", "H-YOK", "H-ATS", "H-ODA"], time(6, 0), time(14, 0), ["ambient", "chilled"]),
+    ("T6", ["H-ITA", "H-OMI", "H-KUM", "H-TAK"], time(6, 30), time(13, 30), ["ambient", "frozen"]),
+    ("T7", ["H-KOT", "H-CHI", "H-NAR", "H-TSU"], time(7, 0), time(14, 30),
+     ["ambient", "controlled"]),
+    ("T8", ["H-OMI", "H-UTS"], time(7, 30), time(14, 0), ["ambient"]),
+    ("T9", ["H-HAC", "H-KOF"], time(6, 0), time(13, 0), ["ambient", "chilled"]),
+    ("T10", ["H-KUM", "H-CHB"], time(10, 0), time(15, 0), ["ambient"]),
 ]  # fmt: skip
 
 VANS = [
@@ -61,6 +89,9 @@ VANS = [
     ("H-AKI", "ambient"), ("H-AKI", "chilled"), ("H-HAC", "ambient"), ("H-HAC", "frozen"),
     ("H-KOT", "ambient"), ("H-KOT", "chilled"), ("H-TAC", "ambient"), ("H-OTA", "ambient"),
     ("H-ITA", "ambient"),
+    ("H-YOK", "ambient"), ("H-YOK", "chilled"), ("H-ODA", "ambient"), ("H-KOF", "ambient"),
+    ("H-OMI", "ambient"), ("H-TAK", "ambient"), ("H-CHB", "ambient"), ("H-UTS", "ambient"),
+    ("H-CHI", "ambient"), ("H-NAR", "ambient"),
 ]  # fmt: skip
 
 SHIPPERS = ["奥多摩さくら薬局", "檜原生活協同組合", "青梅かべ農園", "あきる野ベーカリー"]
@@ -104,8 +135,9 @@ def seed(s: Session, ctx: service.Context, now: datetime) -> None:
             max_litres=5000 if kind == "truck" else 1800,
             pallets=3 if kind == "truck" else 1,
         )
-        total = count["truck"] + count["van"]
-        return v, drivers[total % len(drivers)] if drivers else None
+        v.carrier = CARRIERS[kind]
+        own = [d for d in drivers if d.carrier == v.carrier] or drivers
+        return v, own[count[kind] % len(own)] if own else None
 
     def trip(
         owner: tuple[Vehicle, User | None],
@@ -117,12 +149,12 @@ def seed(s: Session, ctx: service.Context, now: datetime) -> None:
         v, driver = owner
         t = Trip(route=route, vehicle=v, direction=direction)
         t.driver_id = driver.id if driver else None
-        for i, (a, b) in enumerate(zip(stops, stops[1:], strict=False)):
-            speed = 60 if route == "T4" else 30
-            minutes = round(leg_km(a, b, points[a], points[b]) / speed * 60)
-            arrives = at + timedelta(minutes=minutes)
-            t.legs.append(Leg(position=i, from_hub=a, to_hub=b, departs_at=at, arrives_at=arrives))
-            at = arrives + timedelta(minutes=10)
+        times = plan([(c, points[c]) for c in stops], at)
+        for i, (departs, arrives) in enumerate(times):
+            a, b = stops[i], stops[i + 1]
+            t.legs.append(
+                Leg(position=i, from_hub=a, to_hub=b, departs_at=departs, arrives_at=arrives)
+            )
         s.add(t)
         return t
 

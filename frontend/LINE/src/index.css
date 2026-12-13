@@ -45,3 +45,10 @@
     transform: translateY(8px);
   }
 }
+
+/* Printing shows only what was portalled beside the app: the parcel label. */
+@media print {
+  #root {
+    display: none;
+  }
+}

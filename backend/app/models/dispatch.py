@@ -33,6 +33,7 @@ class Vehicle(Identified, Base):
     max_grams: Mapped[int]
     max_litres: Mapped[int]
     pallets: Mapped[int]
+    carrier: Mapped[str | None]
     __table_args__ = (
         Check("kind in ('truck','van')", name="vehicle_kind"),
         Check("status in ('active','maintenance','out_of_service')", name="vehicle_status"),

@@ -334,6 +334,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/driver/trips": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Driver Trips */
+        get: operations["list_driver_trips_api_driver_trips_get"];
+        put?: never;
+        /** Declare Trip */
+        post: operations["declare_trip_api_driver_trips_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/driver/vehicles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Driver Vehicles */
+        get: operations["list_driver_vehicles_api_driver_vehicles_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/hubs": {
         parameters: {
             query?: never;
@@ -733,6 +768,28 @@ export interface components {
             size: components["schemas"]["SizeClass"];
             status: components["schemas"]["ShipmentStatus"];
             temp_zone: components["schemas"]["TempZone"];
+        };
+        /** DriverTripOut */
+        DriverTripOut: {
+            direction: components["schemas"]["Direction"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Legs */
+            legs: components["schemas"]["TripLegOut"][];
+            /** Vehicle */
+            vehicle: string;
+        };
+        /** DriverVehicleOut */
+        DriverVehicleOut: {
+            /** Code */
+            code: string;
+            /** Kind */
+            kind: string;
+            /** Zone */
+            zone: string;
         };
         /**
          * GoodsCategory
@@ -1231,6 +1288,36 @@ export interface components {
             /** Location */
             location: string | null;
             status: components["schemas"]["ShipmentStatus"];
+        };
+        /** TripIn */
+        TripIn: {
+            /**
+             * Departs At
+             * Format: date-time
+             */
+            departs_at: string;
+            direction: components["schemas"]["Direction"];
+            /** Stops */
+            stops: string[];
+            /** Vehicle */
+            vehicle: string;
+        };
+        /** TripLegOut */
+        TripLegOut: {
+            /**
+             * Arrives At
+             * Format: date-time
+             */
+            arrives_at: string;
+            /**
+             * Departs At
+             * Format: date-time
+             */
+            departs_at: string;
+            /** From Name */
+            from_name: string;
+            /** To Name */
+            to_name: string;
         };
         /** UserOut */
         UserOut: {
@@ -1953,6 +2040,103 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DriverShipmentOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_driver_trips_api_driver_trips_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                kaeribin_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverTripOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    declare_trip_api_driver_trips_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                kaeribin_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TripIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverTripOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_driver_vehicles_api_driver_vehicles_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                kaeribin_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverVehicleOut"][];
                 };
             };
             /** @description Validation Error */

@@ -1,8 +1,9 @@
 import { QRCodeSVG } from "qrcode.react";
+import { createPortal } from "react-dom";
 
-import { usePolled, type Order, type ShipmentDetail } from "../shipments";
+import { dayClock, usePolled, type Order, type ShipmentDetail } from "../shipments";
 import { Avatar } from "../ui/Avatar";
-import { IconButton } from "../ui/Button";
+import { Button, IconButton } from "../ui/Button";
 import { Card } from "../ui/Card";
 import { ArrowLeft, Banknote, Clock, Share2, Truck, Package } from "../ui/icons";
 import { MapCanvas, MapMarker, RouteLine } from "../ui/map";
@@ -65,6 +66,7 @@ export function DeliveryDetail({
               { icon: Package, value: `¥${order.saving.toLocaleString()}`, label: "Saved" },
             ]}
           />
+          <p className="mt-2 text-meta text-fg-muted">Arrives {dayClock(order.arrives)} JST</p>
           {token && (
             <>
               <h3 className="mt-4 text-row font-semibold">Show this QR to the driver</h3>
@@ -75,10 +77,40 @@ export function DeliveryDetail({
                 title={`Parcel QR for ${order.ref}`}
                 className="mx-auto mt-3"
               />
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  window.print();
+                }}
+              >
+                Print QR label
+              </Button>
             </>
           )}
         </Card>
       </div>
+      {token &&
+        data &&
+        createPortal(
+          // On paper this is the whole page: index.css hides the app when printing.
+          // No names or addresses: a label travels where anyone can read it.
+          <div data-testid="print-label" className="hidden p-4 text-center print:block">
+            <QRCodeSVG
+              value={token}
+              size={260}
+              marginSize={2}
+              title={`Label QR for ${order.ref}`}
+            />
+            <p className="text-title font-bold">{order.ref}</p>
+            <p className="text-heading">
+              {order.from} → {order.to}
+            </p>
+            <p>
+              {data.temp_zone} · {data.size} × {data.quantity} · arrives {dayClock(order.arrives)}
+            </p>
+          </div>,
+          document.body,
+        )}
     </>
   );
 }

@@ -30,6 +30,12 @@ SEARCH = {
     "destination": "H-OKU",
     "ready_date": "2026-12-13",
 }
+TRIP = {
+    "vehicle": "X-000",  # unknown, so an allowed caller gets 404
+    "stops": ["H-KOT", "H-OKU"],
+    "departs_at": "2026-12-13T00:00:00Z",
+    "direction": "outbound",
+}
 BOOKING = {
     **PRICE,
     "payment_method": "cash",
@@ -59,6 +65,9 @@ ENDPOINTS: list[tuple[str, str, Mapping[str, object] | None, frozenset[Role]]] =
     ("GET", f"/api/shipments/{uuid.UUID(int=2)}", None, SHIPPER),
     ("GET", "/api/driver/shipments", None, DRIVER),
     ("POST", "/api/scans", SCAN, DRIVER),
+    ("GET", "/api/driver/vehicles", None, DRIVER),
+    ("GET", "/api/driver/trips", None, DRIVER),
+    ("POST", "/api/driver/trips", TRIP, DRIVER),
     ("GET", "/api/admin/legs", None, ADMIN_ROLES),
     ("GET", "/api/admin/shipments", None, ADMIN_ROLES),
     ("GET", "/api/admin/scans/rejected", None, ADMIN_ROLES),

@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta
 from math import ceil
+from uuid import UUID
 
 from fastapi import HTTPException
 from sqlalchemy import select
@@ -64,12 +65,18 @@ def operational(s: Session, leg: Leg, now: datetime) -> bool:
         for a, b in zip(t.legs, t.legs[1:], strict=False)
     ):
         return False
-    others = s.scalars(select(Trip).where(Trip.vehicle_id == t.vehicle_id, Trip.id != t.id))
-    return not any(
-        x.legs
-        and x.legs[0].departs_at < t.legs[-1].arrives_at
-        and x.legs[-1].arrives_at > t.legs[0].departs_at
-        for x in others
+    return not double_booked(
+        s, t.vehicle_id, t.legs[0].departs_at, t.legs[-1].arrives_at, ignore=t.id
+    )
+
+
+def double_booked(
+    s: Session, vehicle_id: UUID, start: datetime, end: datetime, *, ignore: UUID | None = None
+) -> bool:
+    """Whether the vehicle has another trip overlapping this window."""
+    others = s.scalars(select(Trip).where(Trip.vehicle_id == vehicle_id, Trip.id != ignore))
+    return any(
+        x.legs and x.legs[0].departs_at < end and x.legs[-1].arrives_at > start for x in others
     )
 
 

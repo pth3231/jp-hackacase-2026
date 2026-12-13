@@ -5,7 +5,7 @@ import pytest
 from sqlalchemy import select, text
 
 from app.domain.roles import Role
-from app.models.dispatch import Leg, Trip, Vehicle
+from app.models.dispatch import Hub, Leg, Trip, Vehicle
 from app.shipments import network
 from scripts.seed_synthetic import seed
 from tests.api.conftest import Env
@@ -33,8 +33,19 @@ async def test_synthetic_network_has_choice_and_deliberate_failures(env: Env) ->
         assert len(trucks) >= 12 and len(vehicles) - len(trucks) >= 10
         assert {v.zone for v in trucks} == {"ambient", "controlled", "chilled", "frozen"}
         runs = {(t.route, t.direction) for t in trips if t.vehicle.kind == "truck"}
-        assert runs == {(r, d) for r in ("T1", "T2", "T3", "T4") for d in ("outbound", "return")}
+        assert runs == {(f"T{n}", d) for n in range(1, 11) for d in ("outbound", "return")}
         assert all(t.driver_id for t in trips)
+        # Spread over the Kanto region and beyond, and every place is actually served.
+        hubs = list(s.scalars(select(Hub)))
+        bases = [h for h in hubs if h.kind == "base"]
+        assert len(bases) >= 20
+        near = [(h.lat, h.lng) for h in bases if h.code != "H-NII"]
+        assert max(a for a, _ in near) - min(a for a, _ in near) > 1.2
+        assert max(b for _, b in near) - min(b for _, b in near) > 1.6
+        by_truck = {x.to_hub for x in legs if x.vehicle_kind == "truck"}
+        by_van = {x.to_hub for x in legs if x.vehicle_kind == "van"}
+        assert {h.code for h in bases} <= by_truck
+        assert {h.code for h in hubs if h.kind == "van_stop"} <= by_van
         jst = ZoneInfo("Asia/Tokyo")
         assert len({x.departs_at.astimezone(jst).date() for x in legs}) >= 5
 

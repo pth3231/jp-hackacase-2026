@@ -71,6 +71,11 @@ export function Home({ user, onSignOut }: { user: Account; onSignOut: () => void
           close={() => {
             setBooking(false);
           }}
+          show={(id) => {
+            setBooking(false);
+            setTab("orders");
+            setView({ name: "detail", id });
+          }}
         />
       </Shell>
     );

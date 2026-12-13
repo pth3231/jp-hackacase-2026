@@ -76,6 +76,7 @@ it("quotes and retries a confirmed repeat order with the same key", async () => 
         keys.length === 1
           ? Response.json({ detail: "POSSIBLE_DUPLICATE_ORDER" }, { status: 409 })
           : Response.json({
+              id: "new-id",
               ref: "KB-71",
               price_yen: 800,
               status: "awaiting_pickup",
@@ -99,6 +100,8 @@ it("quotes and retries a confirmed repeat order with the same key", async () => 
       onSignOut={() => undefined}
     />,
   );
+  fireEvent.click(screen.getByRole("button", { name: "Book transport" }));
+  fireEvent.click(screen.getByText("← Orders")); // the form can be left and reopened
   fireEvent.click(screen.getByRole("button", { name: "Book transport" }));
   await screen.findAllByRole("option", { name: "奥多摩" });
   fireEvent.change(screen.getByLabelText("From"), { target: { value: "A" } });
@@ -128,6 +131,8 @@ it("quotes and retries a confirmed repeat order with the same key", async () => 
     first_mile: option.first_mile,
     temp_zone: "chilled",
   });
-  fireEvent.click(screen.getByText("← Orders"));
+  // The way to the QR code is right there; it leaves the form for that shipment.
+  fireEvent.click(screen.getByRole("button", { name: "Show QR code" }));
+  expect(screen.queryByText("Book transport", { selector: "h1" })).toBeNull();
   vi.unstubAllGlobals();
 });

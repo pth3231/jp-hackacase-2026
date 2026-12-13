@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Package, Route, User, Wallet } from "lucide-react-native";
 
 import { fetchDriverShipments, type Order, type Session } from "./api";
 import { DetailScreen } from "./DetailScreen";
 import { RouteMapScreen } from "./RouteMapScreen";
+import { DeclaredRoutes } from "./DeclaredRoutes";
 import { RouteManagementScreen } from "./RouteManagementScreen";
 import { color, size, space, type, weight } from "./theme";
 import { Button, EmptyState, TabBar, Toast, useToast, type TabSpec } from "./ui";
@@ -34,6 +35,30 @@ function Profile({ session, onSignOut }: { session: Session; onSignOut: () => vo
       </Text>
       <Button variant="secondary" label="Sign out" onPress={onSignOut} />
     </View>
+  );
+}
+
+/** Route history, or (one tap away) the driver's own routes and the form to declare one. */
+function RouteTab({ apiUrl, token }: { apiUrl: string; token: string }) {
+  const insets = useSafeAreaInsets();
+  const [mine, setMine] = useState(false);
+  if (!mine)
+    return (
+      <View style={styles.fill}>
+        <RouteManagementScreen />
+        <View style={styles.fab}>
+          <Button label="My routes" full={false} onPress={() => setMine(true)} />
+        </View>
+      </View>
+    );
+  return (
+    <ScrollView
+      style={[styles.fill, { marginTop: insets.top }]}
+      keyboardShouldPersistTaps="handled"
+    >
+      <Button label="Back to history" variant="ghost" onPress={() => setMine(false)} />
+      <DeclaredRoutes apiUrl={apiUrl} token={token} />
+    </ScrollView>
   );
 }
 
@@ -100,7 +125,12 @@ export function HomeScreen({
           )}
         </View>
       );
-    if (tab === "route") return <RouteManagementScreen />;
+    if (tab === "route")
+      return session.role === "delivery" ? (
+        <RouteTab apiUrl={apiUrl} token={session.token} />
+      ) : (
+        <RouteManagementScreen />
+      );
     if (tab === "profile") return <Profile session={session} onSignOut={onSignOut} />;
     return (
       <View style={styles.fill}>
@@ -134,4 +164,5 @@ const styles = StyleSheet.create({
   profile: { flex: 1, gap: space.lg, paddingHorizontal: space.xl, backgroundColor: color.canvas },
   name: { fontWeight: weight.bold, color: color.fg },
   muted: { color: color["fg-muted"] },
+  fab: { position: "absolute", right: space.lg, bottom: space.lg },
 });

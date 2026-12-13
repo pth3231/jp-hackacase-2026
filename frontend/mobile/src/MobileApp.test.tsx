@@ -393,6 +393,10 @@ describe("signed in (same shell as the web app)", () => {
 
     await press("tab", "Route");
     expect(screen.getByText("Route history")).toBeTruthy();
+    // The driver's own routes, and the form to declare one, are a tap away.
+    await press("button", "My routes");
+    expect(screen.getByRole("header", { name: "Declare a route" })).toBeTruthy();
+    await press("button", "Back to history");
     expect(screen.queryByTestId("route-map")).toBeNull();
     expect(screen.getByRole("radio", { name: "Open" })).toBeTruthy();
     expect(screen.getByRole("radio", { name: "Finished" })).toBeTruthy();

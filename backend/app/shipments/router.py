@@ -23,13 +23,15 @@ from app.domain.shipment_state import ScanStep
 from app.models import User
 from app.models.dispatch import Hub, Notification, Order, ScanEvent, Shipment, Vehicle
 from app.notifications import Pusher, notify
-from app.shipments import network, orders, pdf, scans, search
+from app.shipments import network, orders, pdf, scans, search, trips
 from app.shipments.schemas import (
     AdminLegOut,
     AdminOrder,
     BookingIn,
     DocumentOut,
     DriverShipmentOut,
+    DriverTripOut,
+    DriverVehicleOut,
     HubOut,
     LegOut,
     Manifest,
@@ -44,6 +46,7 @@ from app.shipments.schemas import (
     SearchIn,
     ShipmentDetailOut,
     ShipmentOut,
+    TripIn,
 )
 
 router = APIRouter(prefix="/api", tags=["shipments"])
@@ -147,6 +150,23 @@ def get_shipment(
 @router.get("/driver/shipments")
 def list_driver_shipments(user: Driver, session: Session) -> list[DriverShipmentOut]:
     return orders.for_driver(session, user)
+
+
+@router.get("/driver/vehicles")
+def list_driver_vehicles(user: Driver, session: Session) -> list[DriverVehicleOut]:
+    return trips.vehicles(session, user)
+
+
+@router.get("/driver/trips")
+def list_driver_trips(user: Driver, ctx: Ctx, session: Session) -> list[DriverTripOut]:
+    return trips.upcoming(session, user, ctx.clock())
+
+
+@router.post("/driver/trips", status_code=status.HTTP_201_CREATED)
+def declare_trip(user: Driver, body: TripIn, ctx: Ctx, session: Session) -> DriverTripOut:
+    made = trips.declare(session, user, body, ctx.clock())
+    session.commit()
+    return made
 
 
 @router.post("/scans")

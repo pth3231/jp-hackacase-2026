@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { clock, usePolled, type Order, type ShipmentDetail } from "../shipments";
+import { clock, dayClock, usePolled, type Order, type ShipmentDetail } from "../shipments";
 import { trackingTimeline } from "../shipment-flow";
 import { Avatar } from "../ui/Avatar";
 import { BottomSheet, type Snap } from "../ui/BottomSheet";
@@ -107,6 +107,20 @@ export function Tracking({ order, onBack }: { order: Order; onBack: () => void }
               <p className="text-body text-fg-muted">
                 This delivery is not on its way. Your support contact will follow up.
               </p>
+            )}
+            {data && (
+              <ol aria-label="Route schedule" className="space-y-1">
+                {data.legs.map((leg) => (
+                  <li key={leg.departs_at + leg.from_name} className="flex justify-between gap-3">
+                    <span>
+                      {leg.from_name} → {leg.to_name}
+                    </span>
+                    <span className="text-meta text-fg-muted tabular-nums">
+                      {dayClock(leg.departs_at)}
+                    </span>
+                  </li>
+                ))}
+              </ol>
             )}
             <div className="flex items-center gap-3 rounded-lg border border-border p-3">
               <Avatar name="Driver" />

@@ -182,3 +182,34 @@ export async function postScan(
   const detail = typeof body === "object" && body !== null && "detail" in body ? body.detail : null;
   return { ok: false, reason: typeof detail === "string" ? detail : "rejected" };
 }
+
+async function getList<T>(apiUrl: string, token: string, path: string): Promise<T[]> {
+  const res = await call(`${apiUrl}${path}`, { headers: { Authorization: `Bearer ${token}` } });
+  const body: unknown = await res.json();
+  if (!res.ok || !Array.isArray(body)) throw new Error("Could not load.");
+  return body as T[];
+}
+
+export const fetchHubs = (apiUrl: string, token: string) =>
+  getList<components["schemas"]["HubOut"]>(apiUrl, token, "/api/hubs");
+export const fetchVehicles = (apiUrl: string, token: string) =>
+  getList<components["schemas"]["DriverVehicleOut"]>(apiUrl, token, "/api/driver/vehicles");
+export const fetchTrips = (apiUrl: string, token: string) =>
+  getList<components["schemas"]["DriverTripOut"]>(apiUrl, token, "/api/driver/trips");
+
+/** The saved trip, or the reason it was refused. */
+export async function declareTrip(
+  apiUrl: string,
+  token: string,
+  trip: components["schemas"]["TripIn"],
+): Promise<components["schemas"]["DriverTripOut"] | string> {
+  const res = await call(`${apiUrl}/api/driver/trips`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify(trip),
+  });
+  const body: unknown = await res.json().catch(() => null);
+  if (res.ok) return body as components["schemas"]["DriverTripOut"];
+  const detail = typeof body === "object" && body !== null && "detail" in body ? body.detail : null;
+  return typeof detail === "string" ? detail : "The route was refused. Check the stops.";
+}

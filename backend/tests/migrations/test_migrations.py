@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import create_engine, inspect
+from sqlalchemy import create_engine, inspect, text
 from testcontainers.community.postgres import PostgresContainer
 
 from app.db import session
@@ -45,4 +45,31 @@ def test_users_carrier_column_exists_after_upgrade_and_is_gone_after_downgrade(p
     assert "carrier" in {c["name"] for c in inspect(create_engine(pg_url)).get_columns("users")}
     command.downgrade(cfg, "0003")
     assert "carrier" not in {c["name"] for c in inspect(create_engine(pg_url)).get_columns("users")}
+    command.upgrade(cfg, "head")
+
+
+def test_vehicle_carrier_is_backfilled_by_kind_and_removed_on_downgrade(pg_url: str) -> None:
+    cfg = _config(pg_url)
+    command.downgrade(cfg, "0007")
+    engine = create_engine(pg_url)
+    with engine.begin() as c:
+        for code, kind in [("T-9", "truck"), ("V-9", "van")]:
+            c.execute(
+                text(
+                    "insert into vehicles (id, code, registration, kind, status, zone, max_grams,"
+                    " max_litres, pallets) values (gen_random_uuid(), :code, :code, :kind,"
+                    " 'active', 'ambient', 1, 1, 0)"
+                ),
+                {"code": code, "kind": kind},
+            )
+
+    command.upgrade(cfg, "head")
+    with engine.connect() as c:
+        rows = c.execute(text("select code, carrier from vehicles"))
+        owners = {str(code): str(carrier) for code, carrier in rows}
+    assert owners == {"T-9": "Asagiri Transport", "V-9": "Hakusan Delivery"}
+    command.downgrade(cfg, "0007")
+    assert "carrier" not in {x["name"] for x in inspect(engine).get_columns("vehicles")}
+    with engine.begin() as c:
+        c.execute(text("delete from vehicles"))
     command.upgrade(cfg, "head")

@@ -563,6 +563,60 @@
         "title": "DriverShipmentOut",
         "type": "object"
       },
+      "DriverTripOut": {
+        "properties": {
+          "direction": {
+            "$ref": "#/components/schemas/Direction"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "legs": {
+            "items": {
+              "$ref": "#/components/schemas/TripLegOut"
+            },
+            "title": "Legs",
+            "type": "array"
+          },
+          "vehicle": {
+            "title": "Vehicle",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "vehicle",
+          "direction",
+          "legs"
+        ],
+        "title": "DriverTripOut",
+        "type": "object"
+      },
+      "DriverVehicleOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "zone": {
+            "title": "Zone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "kind",
+          "zone"
+        ],
+        "title": "DriverVehicleOut",
+        "type": "object"
+      },
       "GoodsCategory": {
         "enum": [
           "food",
@@ -1817,6 +1871,72 @@
           "location"
         ],
         "title": "TransitionOut",
+        "type": "object"
+      },
+      "TripIn": {
+        "additionalProperties": false,
+        "properties": {
+          "departs_at": {
+            "format": "date-time",
+            "title": "Departs At",
+            "type": "string"
+          },
+          "direction": {
+            "$ref": "#/components/schemas/Direction"
+          },
+          "stops": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "minItems": 2,
+            "title": "Stops",
+            "type": "array"
+          },
+          "vehicle": {
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Vehicle",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vehicle",
+          "stops",
+          "departs_at",
+          "direction"
+        ],
+        "title": "TripIn",
+        "type": "object"
+      },
+      "TripLegOut": {
+        "properties": {
+          "arrives_at": {
+            "format": "date-time",
+            "title": "Arrives At",
+            "type": "string"
+          },
+          "departs_at": {
+            "format": "date-time",
+            "title": "Departs At",
+            "type": "string"
+          },
+          "from_name": {
+            "title": "From Name",
+            "type": "string"
+          },
+          "to_name": {
+            "title": "To Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from_name",
+          "to_name",
+          "departs_at",
+          "arrives_at"
+        ],
+        "title": "TripLegOut",
         "type": "object"
       },
       "UserOut": {
@@ -3260,6 +3380,184 @@
           }
         ],
         "summary": "List Driver Shipments",
+        "tags": [
+          "shipments"
+        ]
+      }
+    },
+    "/api/driver/trips": {
+      "get": {
+        "operationId": "list_driver_trips_api_driver_trips_get",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "kaeribin_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kaeribin Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DriverTripOut"
+                  },
+                  "title": "Response List Driver Trips Api Driver Trips Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Driver Trips",
+        "tags": [
+          "shipments"
+        ]
+      },
+      "post": {
+        "operationId": "declare_trip_api_driver_trips_post",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "kaeribin_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kaeribin Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TripIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DriverTripOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Declare Trip",
+        "tags": [
+          "shipments"
+        ]
+      }
+    },
+    "/api/driver/vehicles": {
+      "get": {
+        "operationId": "list_driver_vehicles_api_driver_vehicles_get",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "kaeribin_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kaeribin Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DriverVehicleOut"
+                  },
+                  "title": "Response List Driver Vehicles Api Driver Vehicles Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Driver Vehicles",
         "tags": [
           "shipments"
         ]

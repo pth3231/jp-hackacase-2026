@@ -13,6 +13,7 @@ export type Order = {
   to: string;
   status: Schema["ShipmentStatus"];
   eta: string;
+  arrives: string; // the same moment, with its date
   price: number;
   saving: number;
 };
@@ -24,6 +25,17 @@ export const clock = (at: string) =>
     minute: "2-digit",
   });
 
+/** Day and time in Japan, for anything that may not be today. */
+export const dayClock = (at: string) =>
+  new Date(at).toLocaleString("ja-JP", {
+    timeZone: "Asia/Tokyo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
 export const toOrder = (s: Schema["ShipmentOut"]): Order => ({
   id: s.id,
   ref: s.ref,
@@ -31,6 +43,7 @@ export const toOrder = (s: Schema["ShipmentOut"]): Order => ({
   to: s.legs[s.legs.length - 1]?.to_name ?? "",
   status: s.status,
   eta: clock(s.eta),
+  arrives: s.eta,
   price: s.price_yen,
   saving: s.saving_yen,
 });
