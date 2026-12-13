@@ -21,6 +21,6 @@ async def test_booking_raises_fill_rate_and_ends_the_empty_run(env: Env) -> None
 
     booked = after["T-001 H-KOT>H-TAC"]
     assert booked["fill_rate"] > 0 and booked["empty_km"] == 0
-    # Booked only as far as Ome, so the truck runs on to Okutama empty: about 16 km.
+    # Booked only as far as Ome, so the truck runs on to Okutama empty: 22.3 km by road.
     empty = after["T-001 H-OME>H-OKU"]
-    assert empty["fill_rate"] == 0 and 15 < empty["empty_km"] < 18
+    assert empty["fill_rate"] == 0 and empty["empty_km"] == 22.3
