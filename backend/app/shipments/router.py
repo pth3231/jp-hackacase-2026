@@ -1,4 +1,4 @@
-"""Booking, manifests and document access. Scan and notification stubs remain."""
+"""Booking, scanning, manifests and document access. Some stubs remain."""
 
 import uuid
 from typing import Annotated
@@ -12,7 +12,7 @@ from app.auth.deps import AdminUser, Ctx, CurrentUser, Session, require_roles
 from app.domain.roles import Role
 from app.models import User
 from app.models.dispatch import Hub, Order, Shipment, Vehicle
-from app.shipments import network, orders, pdf
+from app.shipments import network, orders, pdf, scans
 from app.shipments.schemas import (
     AdminLegOut,
     AdminOrder,
@@ -34,6 +34,15 @@ from app.shipments.schemas import (
 )
 
 router = APIRouter(prefix="/api", tags=["shipments"])
+
+SCAN_STATUS = {
+    "invalid_token": 400,
+    "expired_token": 400,
+    "wrong_driver": 403,
+    "wrong_vehicle": 403,
+    "wrong_state": 409,
+    "replay": 409,
+}
 
 Shipper = Annotated[User, Depends(require_roles(Role.shipper))]
 Driver = Annotated[User, Depends(require_roles(Role.delivery))]
@@ -80,7 +89,7 @@ def book_shipment(
     if_price_yen: Annotated[int | None, Header(ge=0)] = None,
 ) -> ShipmentDetailOut:
     order = orders.book(session, user, body, idempotency_key, ctx.clock(), if_price_yen)
-    result = orders.detail(session, order)
+    result = orders.detail(session, order, ctx.qr)
     session.commit()
     return result
 
@@ -96,13 +105,15 @@ def list_shipments(user: Shipper, session: Session) -> list[ShipmentOut]:
 
 
 @router.get("/shipments/{shipment_id}")
-def get_shipment(user: Shipper, shipment_id: uuid.UUID, session: Session) -> ShipmentDetailOut:
+def get_shipment(
+    user: Shipper, shipment_id: uuid.UUID, ctx: Ctx, session: Session
+) -> ShipmentDetailOut:
     o = session.scalar(
         select(Order).join(Shipment).where(Order.shipper_id == user.id, Shipment.id == shipment_id)
     )
     if o is None:
         raise HTTPException(404, "Shipment not found")
-    return orders.detail(session, o)
+    return orders.detail(session, o, ctx.qr)
 
 
 @router.get("/driver/shipments")
@@ -111,8 +122,14 @@ def list_driver_shipments(_: Driver) -> list[DriverShipmentOut]:
 
 
 @router.post("/scans")
-def scan(_: Driver, body: ScanIn) -> ScanOut:
-    raise _not_built()
+def scan(driver: Driver, body: ScanIn, ctx: Ctx, session: Session) -> ScanOut:
+    if ctx.qr is None:
+        raise HTTPException(503, "Scanning is not configured")
+    result = scans.record(session, ctx.qr, driver, body, ctx.clock())
+    session.commit()  # rejected scans are kept too
+    if isinstance(result, str):
+        raise HTTPException(SCAN_STATUS[result], result)
+    return result
 
 
 @router.get("/admin/legs")

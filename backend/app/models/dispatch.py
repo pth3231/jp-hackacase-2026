@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import JSON, DateTime, ForeignKey, UniqueConstraint
+from sqlalchemy import JSON, DateTime, ForeignKey, Index, UniqueConstraint, text
 from sqlalchemy import CheckConstraint as Check
 from sqlalchemy.orm import Mapped, relationship
 from sqlalchemy.orm import mapped_column as col
@@ -173,3 +173,40 @@ class OrderEvent(Identified, Base):
     actor_id: Mapped[UUID] = col(ForeignKey("users.id"))
     action: Mapped[str]
     at: Mapped[datetime] = col(DateTime(timezone=True))
+
+
+class ShipmentTransition(Base):
+    __tablename__ = "shipment_transitions"
+    id: Mapped[int] = col(primary_key=True)  # also the order of events at the same instant
+    shipment_id: Mapped[UUID] = col(ForeignKey("shipments.id"))
+    from_status: Mapped[str]
+    to_status: Mapped[str]
+    actor_id: Mapped[UUID] = col(ForeignKey("users.id"))
+    at: Mapped[datetime] = col(DateTime(timezone=True))
+    lat: Mapped[float | None]
+    lng: Mapped[float | None]
+    __table_args__ = (Index("ix_shipment_transitions_shipment", "shipment_id"),)
+
+
+class ScanEvent(Identified, Base):
+    __tablename__ = "scan_events"
+    shipment_id: Mapped[UUID | None] = col(ForeignKey("shipments.id"))
+    driver_id: Mapped[UUID] = col(ForeignKey("users.id"))
+    step: Mapped[str]
+    vehicle: Mapped[str]
+    segment: Mapped[int | None]
+    accepted: Mapped[bool]
+    reason: Mapped[str | None]
+    at: Mapped[datetime] = col(DateTime(timezone=True))
+    lat: Mapped[float | None]
+    lng: Mapped[float | None]
+    __table_args__ = (
+        Index(
+            "uq_scan_events_accepted",
+            "shipment_id",
+            "step",
+            "segment",
+            unique=True,
+            postgresql_where=text("accepted"),
+        ),
+    )

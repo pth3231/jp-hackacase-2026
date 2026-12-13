@@ -22,6 +22,7 @@ from app.main import app
 ROOT = Path(__file__).resolve().parents[2]
 PEPPER = "test-pepper-" + "x" * 30
 JWT_SECRET = "test-jwt-secret-" + "y" * 30  # noqa: S105
+QR_SECRET = "test-qr-secret-" + "q" * 30  # noqa: S105
 PASSWORD = "purple tractor window 42"  # noqa: S105
 
 pytestmark = pytest.mark.docker
@@ -89,6 +90,7 @@ async def env(pg_url: str) -> AsyncIterator[Env]:
         auth_pepper=PEPPER,
         auth_jwt_secret=JWT_SECRET,
         auth_token_ttl_minutes=30,
+        qr_secret=QR_SECRET,
         auth_argon_time_cost=1,
         auth_argon_memory_cost=8,
         auth_argon_parallelism=1,

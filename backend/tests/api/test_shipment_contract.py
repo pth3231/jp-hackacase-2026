@@ -29,7 +29,12 @@ BOOKING = {
     "business_name": "farm",
     "no_hazardous_goods": True,
 }
-SCAN = {"token": "opaque-token", "location": {"lat": 35.645, "lng": 139.826}}
+SCAN = {
+    "token": "opaque-token",
+    "step": "pickup",
+    "vehicle": "T-001",
+    "location": {"lat": 35.645, "lng": 139.826},
+}
 
 ANY = frozenset(Role)
 SHIPPER = frozenset({Role.shipper})
@@ -75,6 +80,8 @@ async def test_every_endpoint_denies_by_default(
         "/api/driver/shipments",
     }:
         expected = 404 if method == "POST" or url.startswith("/api/shipments/") else 200
+    if role in allowed and url == "/api/scans":
+        expected = 400  # allowed in; the placeholder token is not a real QR
     assert response.status_code == expected
 
 

@@ -8,6 +8,7 @@ from typing import Annotated, Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.domain.goods import GoodsCategory, Reservation, check_goods
+from app.domain.shipment_state import ScanStep, ShipmentStatus
 
 
 class TempZone(StrEnum):
@@ -25,22 +26,6 @@ class SizeClass(StrEnum):
     pallet = "pallet"
 
 
-class ShipmentStatus(StrEnum):
-    draft = "draft"
-    reserved = "reserved"
-    confirmed = "confirmed"
-    assigned = "assigned"
-    awaiting_pickup = "awaiting_pickup"
-    picked_up = "picked_up"
-    in_transit = "in_transit"
-    delivered = "delivered"
-    cancelled = "cancelled"
-    bumped = "bumped"
-    failed_pickup = "failed_pickup"
-    failed_delivery = "failed_delivery"
-    exception = "exception"
-
-
 class LegKind(StrEnum):
     first_mile = "first_mile"
     truck = "truck"
@@ -51,13 +36,6 @@ class Custody(StrEnum):
     planned = "planned"
     loaded = "loaded"
     unloaded = "unloaded"
-
-
-class ScanStep(StrEnum):
-    pickup = "pickup"
-    hub_in = "hub_in"
-    hub_out = "hub_out"
-    delivery = "delivery"
 
 
 class HubKind(StrEnum):
@@ -223,6 +201,8 @@ class Location(In):
 
 class ScanIn(In):
     token: str = Field(min_length=1, max_length=2000)
+    step: ScanStep  # what the driver means to do, so a double scan is not read as the next step
+    vehicle: str = Field(min_length=1, max_length=40)
     location: Location | None = None
 
 

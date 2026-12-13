@@ -3,6 +3,7 @@
 import hashlib
 import json
 from datetime import datetime
+from itertools import pairwise
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
@@ -13,8 +14,19 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.domain.dispatch import required_documents
 from app.domain.goods import GoodsCategory, Reservation
+from app.domain.qr import QrCodec
+from app.domain.shipment_state import BOOKING_PATH, ShipmentStatus
 from app.models import User
-from app.models.dispatch import Allocation, Document, Item, Order, OrderEvent, Shipment
+from app.models.dispatch import (
+    Allocation,
+    Document,
+    Item,
+    Order,
+    OrderEvent,
+    Shipment,
+    ShipmentTransition,
+)
+from app.shipments import scans
 from app.shipments.network import evaluate, load, lock_schedule
 from app.shipments.pdf import validate_text
 from app.shipments.schemas import (
@@ -25,7 +37,6 @@ from app.shipments.schemas import (
     LegKind,
     ShipmentDetailOut,
     ShipmentLegOut,
-    ShipmentStatus,
     SizeClass,
     TempZone,
     TransitionOut,
@@ -140,6 +151,9 @@ def book(
         )
     s.add(o)
     s.flush()
+    # Booking is instant, so the shipment passes through these states at once.
+    for start, end in pairwise(BOOKING_PATH):
+        scans.log(s, shipment, start, end, user, now)
     event(s, o, user, "accepted", now)
     if similar:
         event(s, o, user, "duplicate_confirmed", now)
@@ -159,6 +173,9 @@ def change(s: Session, o: Order, user: User, now: datetime, *, payment: bool) ->
         event(s, o, user, "payment_confirmed", now)
     else:
         sh = o.shipment
+        s.refresh(sh, with_for_update=True)  # a scan in progress finishes first
+        for a in sh.allocations:
+            s.refresh(a)
         if (
             o.payment_status != "unpaid"
             or sh.status != "awaiting_pickup"
@@ -170,13 +187,14 @@ def change(s: Session, o: Order, user: User, now: datetime, *, payment: bool) ->
             a.released = True
         for d in o.documents:
             d.status = "void"
-        sh.status = "cancelled"
+        scans.move(s, sh, ShipmentStatus.cancelled, user, now)
         o.status = "cancelled"
         event(s, o, user, "cancelled", now)
     s.flush()
 
 
-def detail(s: Session, o: Order) -> ShipmentDetailOut:
+def detail(s: Session, o: Order, qr: QrCodec | None = None) -> ShipmentDetailOut:
+    """Pass `qr` only for the shipper who owns the order."""
     sh = o.shipment
     item = o.items[0]
     legs = [
@@ -193,16 +211,17 @@ def detail(s: Session, o: Order) -> ShipmentDetailOut:
         for a in sh.allocations
     ]
     timeline = [
-        TransitionOut(status=ShipmentStatus.awaiting_pickup, at=o.created_at, location=None)
-    ]
-    if o.status == "cancelled":
-        at = s.scalar(
-            select(OrderEvent.at).where(
-                OrderEvent.order_id == o.id, OrderEvent.action == "cancelled"
-            )
+        TransitionOut(
+            status=ShipmentStatus(t.to_status),
+            at=t.at,
+            location=None if t.lat is None else f"{t.lat:.6f},{t.lng:.6f}",
         )
-        if at:
-            timeline.append(TransitionOut(status=ShipmentStatus.cancelled, at=at, location=None))
+        for t in s.scalars(
+            select(ShipmentTransition)
+            .where(ShipmentTransition.shipment_id == sh.id)
+            .order_by(ShipmentTransition.id)
+        )
+    ]
     return ShipmentDetailOut(
         id=sh.id,
         order_id=o.id,
@@ -218,7 +237,7 @@ def detail(s: Session, o: Order) -> ShipmentDetailOut:
         legs=legs,
         price_yen=o.price_yen,
         saving_yen=o.saving_yen,
-        qr_token=None,
+        qr_token=scans.token_for(qr, sh) if qr and sh.status != "cancelled" else None,
         timeline=timeline,
     )
 
