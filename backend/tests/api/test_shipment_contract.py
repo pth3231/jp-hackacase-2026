@@ -74,10 +74,7 @@ async def test_every_endpoint_denies_by_default(
     # 501: the caller is allowed in, the behaviour is not built yet.
     expected = 401 if role is None else (501 if role in allowed else 403)
     if role in allowed and url not in {
-        "/api/notifications",
         "/api/scans",
-        "/api/admin/scans/rejected",
-        "/api/driver/shipments",
     }:
         expected = 404 if method == "POST" or url.startswith("/api/shipments/") else 200
     if role in allowed and url == "/api/scans":

@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import type { Order } from "../demo-data";
+import { clock, usePolled, type Order, type ShipmentDetail } from "../shipments";
 import { trackingTimeline } from "../shipment-flow";
 import { Avatar } from "../ui/Avatar";
 import { BottomSheet, type Snap } from "../ui/BottomSheet";
@@ -13,7 +13,10 @@ import { TopBar } from "../ui/TopBar";
 
 export function Tracking({ order, onBack }: { order: Order; onBack: () => void }) {
   const [snap, setSnap] = useState<Snap>("half");
-  const steps = trackingTimeline(order.status, order.eta);
+  const data = usePolled(`/api/shipments/${order.id}`).data as ShipmentDetail | null;
+  const status = data?.status ?? order.status;
+  const times = Object.fromEntries((data?.timeline ?? []).map((t) => [t.status, clock(t.at)]));
+  const steps = trackingTimeline(status, order.eta, times);
   return (
     <>
       <MapCanvas>
@@ -39,7 +42,7 @@ export function Tracking({ order, onBack }: { order: Order; onBack: () => void }
           onSnapChange={setSnap}
           header={
             <div className="flex items-end justify-between gap-3">
-              {steps && order.status !== "delivered" ? (
+              {steps && status !== "delivered" ? (
                 <div>
                   <p className="text-meta text-fg-muted">Arriving by</p>
                   <p className="text-title font-bold tabular-nums">{order.eta}</p>
@@ -47,7 +50,7 @@ export function Tracking({ order, onBack }: { order: Order; onBack: () => void }
               ) : (
                 <span />
               )}
-              <StatusPill status={order.status} />
+              <StatusPill status={status} />
             </div>
           }
         >

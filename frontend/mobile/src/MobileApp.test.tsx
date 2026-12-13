@@ -9,6 +9,19 @@ jest.mock(
     require("react-native-safe-area-context/jest/mock").default,
 );
 jest.mock("react-native-maps");
+// expo-camera is a native boundary: a button stands in for a QR code in view.
+jest.mock("expo-camera", () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { Pressable, Text } = require("react-native") as typeof import("react-native");
+  return {
+    CameraView: ({ onBarcodeScanned }: { onBarcodeScanned: (r: { data: string }) => void }) => (
+      <Pressable testID="camera" onPress={() => onBarcodeScanned({ data: "tok.sig" })}>
+        <Text>camera</Text>
+      </Pressable>
+    ),
+    useCameraPermissions: () => [{ granted: true }, jest.fn()],
+  };
+});
 
 const fetchMock = jest.fn();
 beforeEach(() => {
@@ -32,6 +45,40 @@ const authCalls = () =>
   fetchMock.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === "POST");
 const lastBody = () => JSON.parse((authCalls().at(-1)?.[1] as RequestInit).body as string);
 const lastUrl = () => authCalls().at(-1)?.[0] as string;
+
+const shipment = (
+  n: number,
+  from: string,
+  to: string,
+  status: string,
+  next: string | null = null,
+) => ({
+  id: `s${n.toString()}`,
+  ref: `KB-${n.toString()}`,
+  status,
+  temp_zone: "chilled",
+  size: "m",
+  quantity: 2,
+  eta: "2026-12-14T05:20:00Z",
+  pickup_at: "2026-12-14T03:00:00Z",
+  legs: [{ from_name: from, to_name: to, vehicle: "T-001" }],
+  next_step: next,
+  next_vehicle: next === null ? null : "T-001",
+});
+const shipments = () => [
+  shipment(2041, "Shin-Kiba Cross-dock", "Tachikawa Hub", "awaiting_pickup", "pickup"),
+  shipment(2042, "Tachikawa Hub", "Shin-Kiba Cross-dock", "in_transit", "delivery"),
+  shipment(2043, "Ome Base", "Shin-Kiba Cross-dock", "delivered"),
+  shipment(2044, "Okutama Depot", "Tachikawa Hub", "bumped"),
+];
+/** The signed-in server: the account, the road route and this driver's shipments. */
+const server = (role: string, carrier: string | null) => (url: string) =>
+  url.endsWith("/api/maps/routes/okutama-demo")
+    ? reply(200, routeGeometry)
+    : url.endsWith("/api/driver/shipments")
+      ? reply(200, shipments())
+      : reply(200, account(role, carrier));
+const ordersTab = () => screen.findByRole("tab", { name: "Orders" });
 
 async function fill(label: string, value: string) {
   await fireEvent.changeText(screen.getByLabelText(label), value);
@@ -59,7 +106,7 @@ describe("sign up first (same screen as the web app)", () => {
     await fill("Name", "Aiko Sato");
     await fillCredentials();
     await press("button", "Create account");
-    expect(await screen.findByText("KB-2041 · Tachikawa Hub")).toBeTruthy();
+    expect(await ordersTab()).toBeTruthy();
     expect(lastUrl()).toBe("http://api.test/api/auth/signup");
     expect(lastBody()).toEqual({
       role: "shipper",
@@ -78,7 +125,7 @@ describe("sign up first (same screen as the web app)", () => {
     await fill("Name", "Aiko Sato");
     await fillCredentials();
     await press("button", "Create account");
-    await screen.findByText("KB-2041 · Tachikawa Hub");
+    await ordersTab();
     expect(lastBody()).toMatchObject({ role: "delivery", carrier: "Hakusan Delivery" });
   });
 
@@ -101,7 +148,7 @@ describe("sign up first (same screen as the web app)", () => {
     await fill("Name", "Aiko Sato");
     await fillCredentials();
     await press("button", "Create account");
-    await screen.findByText("KB-2041 · Tachikawa Hub");
+    await ordersTab();
     expect(lastBody()).not.toHaveProperty("carrier");
   });
 
@@ -128,7 +175,7 @@ describe("sign in", () => {
     expect(screen.queryByRole("radio", { name: "Driver" })).toBeNull();
     await fillCredentials();
     await press("button", "Sign in");
-    await screen.findByText("KB-2041 · Tachikawa Hub");
+    await ordersTab();
     expect(lastUrl()).toBe("http://api.test/api/auth/signin");
     expect(lastBody()).toEqual({ email: "aiko@example.com", password: "correct horse battery" });
   });
@@ -193,25 +240,21 @@ describe("an unreachable server", () => {
     await act(async () => {
       finish(new Response(JSON.stringify(account("shipper")), { status: 201 }));
     });
-    expect(await screen.findByText("KB-2041 · Tachikawa Hub")).toBeTruthy();
+    expect(await ordersTab()).toBeTruthy();
   });
 });
 
 describe("signed in (same shell as the web app)", () => {
-  async function signedIn(role = "shipper", carrier: string | null = null) {
-    fetchMock.mockImplementation((url: string) =>
-      url.endsWith("/api/maps/routes/okutama-demo")
-        ? reply(200, routeGeometry)
-        : reply(200, account(role, carrier)),
-    );
+  async function signedIn(role = "delivery", carrier: string | null = "Hakusan Delivery") {
+    fetchMock.mockImplementation(server(role, carrier));
     await render(<MobileApp apiUrl="http://api.test" />);
     await press("button", "I already have an account");
     await fillCredentials();
     await press("button", "Sign in");
-    await screen.findByText("KB-2041 · Tachikawa Hub");
+    await (role === "delivery" ? screen.findByText("KB-2041 · Tachikawa Hub") : ordersTab());
   }
 
-  test("Orders lists the demo orders and the tab bar has the four web tabs", async () => {
+  test("Orders lists the driver's shipments and the tab bar has the four web tabs", async () => {
     await signedIn();
     expect(screen.getByText(/4 shown/)).toBeTruthy();
     for (const t of ["Orders", "Route", "Earnings", "Profile"])
@@ -219,6 +262,18 @@ describe("signed in (same shell as the web app)", () => {
     expect(screen.getByRole("tab", { name: "Orders" }).props.accessibilityState).toMatchObject({
       selected: true,
     });
+    expect(fetchMock).toHaveBeenCalledWith(
+      "http://api.test/api/driver/shipments",
+      expect.objectContaining({ headers: { Authorization: "Bearer tok" } }),
+    );
+  });
+
+  test("a shipper is not asked for driver shipments and sees no orders", async () => {
+    await signedIn("shipper", null);
+    expect(screen.getByText(/0 shown/)).toBeTruthy();
+    expect(fetchMock.mock.calls.filter(([url]) => String(url).includes("/driver/"))).toHaveLength(
+      0,
+    );
   });
 
   test("search narrows the list and an empty result says so", async () => {
@@ -239,25 +294,35 @@ describe("signed in (same shell as the web app)", () => {
     expect(screen.getByText(/4 shown/)).toBeTruthy();
   });
 
-  test("an order opens, the driver action advances it, and a delivered order cannot go back", async () => {
-    await signedIn("delivery", "Hakusan Delivery");
-    await fireEvent.press(screen.getByRole("button", { name: /KB-2041/ }));
-    expect(screen.getByRole("header", { name: "KB-2041" })).toBeTruthy();
-    expect(screen.getByText("From Shin-Kiba Cross-dock")).toBeTruthy();
-    expect(screen.getByText("49.5 km")).toBeTruthy();
-    expect(screen.getByText("¥8,500")).toBeTruthy();
-    await press("button", "Picked up");
-    expect(await screen.findByRole("status")).toHaveTextContent("Marked as picked up");
-    await press("button", "Delivered");
-    await waitFor(() =>
-      expect(screen.getByRole("status")).toHaveTextContent("Marked as delivered"),
-    );
-    expect(
-      screen.getByRole("button", { name: "Delivered" }).props.accessibilityState,
-    ).toMatchObject({
-      disabled: true,
+  async function openAndScan(scanReply: () => Promise<Response>) {
+    await signedIn();
+    const serve = server("delivery", "Hakusan Delivery");
+    let listed = shipments();
+    fetchMock.mockImplementation((url: string) => {
+      if (url.endsWith("/api/scans")) {
+        listed = [shipment(2041, "Shin-Kiba Cross-dock", "Tachikawa Hub", "picked_up", "delivery")];
+        return scanReply();
+      }
+      return url.endsWith("/api/driver/shipments") ? reply(200, listed) : serve(url);
     });
-    expect(screen.queryByRole("button", { name: "Picked up" })).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: /KB-2041/ }));
+    expect(screen.getByText("From Shin-Kiba Cross-dock")).toBeTruthy();
+    await press("button", "Scan to pick up");
+    await fireEvent.press(screen.getByTestId("camera"));
+  }
+
+  test("scanning the parcel QR sends the step and vehicle, then shows the next step", async () => {
+    await openAndScan(() => reply(200, { status: "picked_up" }));
+    expect(await screen.findByRole("button", { name: "Scan to deliver" })).toBeTruthy();
+    expect(screen.queryByTestId("camera")).toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent("Scan accepted");
+    expect(lastUrl()).toBe("http://api.test/api/scans");
+    expect(lastBody()).toEqual({ token: "tok.sig", step: "pickup", vehicle: "T-001" });
+  });
+
+  test("a rejected scan shows the server's reason", async () => {
+    await openAndScan(() => reply(403, { detail: "wrong_driver" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/wrong_driver/);
   });
 
   test("a bumped order offers no driver action and Back returns to the list", async () => {
@@ -265,7 +330,7 @@ describe("signed in (same shell as the web app)", () => {
     await fireEvent.press(screen.getByRole("button", { name: /KB-2044/ }));
     expect(screen.getByText("Bumped")).toBeTruthy();
     expect(
-      screen.getByRole("button", { name: "Delivered" }).props.accessibilityState,
+      screen.getByRole("button", { name: "Nothing to scan" }).props.accessibilityState,
     ).toMatchObject({
       disabled: true,
     });
@@ -411,5 +476,5 @@ test("still works when Reduce Motion is on", async () => {
   await fill("Name", "Aiko Sato");
   await fillCredentials();
   await press("button", "Create account");
-  expect(await screen.findByText("KB-2041 · Tachikawa Hub")).toBeTruthy();
+  expect(await ordersTab()).toBeTruthy();
 });

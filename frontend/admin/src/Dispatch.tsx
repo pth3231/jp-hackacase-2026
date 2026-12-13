@@ -30,6 +30,17 @@ async function request(session: Account, path: string, method = "GET") {
   if (!res.ok) throw new Error("Request failed");
   return res;
 }
+function Timeline({ steps = [] }: { steps?: Order["shipment"]["timeline"] }) {
+  return (
+    <ul aria-label="Timeline" className="text-fg-muted">
+      {steps.map((t, i) => (
+        <li key={i}>
+          {t.status} · {when(t.at)} JST {t.location}
+        </li>
+      ))}
+    </ul>
+  );
+}
 function Rows({ items, open }: { items: Order[]; open: (o: Order) => void }) {
   return (
     <div className="divide-y divide-border">
@@ -145,6 +156,7 @@ function Details({
           {when(leg.departs_at)} → {when(leg.arrives_at)} JST
         </p>
       ))}
+      <Timeline steps={o.shipment.timeline} />
       <h3 className="border-t border-border pt-4 font-semibold">
         {methods[o.payment_method]} · ¥{o.price_yen.toLocaleString()} · {o.payment_status}
       </h3>
@@ -265,6 +277,9 @@ export function Dispatch({ session }: { session: Account }) {
         <header className="flex flex-wrap items-center justify-between gap-4">
           <h1 className="text-3xl font-bold">Dispatch</h1>
           <nav className="flex gap-2">
+            <Link to="/scans" className={btn}>
+              Rejected scans
+            </Link>
             <button
               className={btn}
               aria-pressed={!fleet}

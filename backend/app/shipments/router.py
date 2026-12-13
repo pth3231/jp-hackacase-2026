@@ -3,15 +3,26 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response, status
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    Header,
+    HTTPException,
+    Query,
+    Response,
+    status,
+)
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import func, or_, select
 
 from app.auth import service
 from app.auth.deps import AdminUser, Ctx, CurrentUser, Session, require_roles
 from app.domain.roles import Role
+from app.domain.shipment_state import ScanStep
 from app.models import User
-from app.models.dispatch import Hub, Order, Shipment, Vehicle
+from app.models.dispatch import Hub, Notification, Order, ScanEvent, Shipment, Vehicle
+from app.notifications import Pusher, notify
 from app.shipments import network, orders, pdf, scans
 from app.shipments.schemas import (
     AdminLegOut,
@@ -68,8 +79,14 @@ def list_legs(_: CurrentUser, session: Session, ctx: Ctx) -> list[LegOut]:
 
 
 @router.get("/notifications")
-def list_notifications(_: CurrentUser) -> list[NotificationOut]:
-    raise _not_built()
+def list_notifications(user: CurrentUser, session: Session) -> list[NotificationOut]:
+    rows = session.scalars(
+        select(Notification)
+        .where(Notification.user_id == user.id)
+        .order_by(Notification.created_at.desc())
+        .limit(50)
+    )
+    return [NotificationOut.model_validate(n) for n in rows]
 
 
 @router.post("/shipments/price")
@@ -83,6 +100,8 @@ def book_shipment(
     body: BookingIn,
     ctx: Ctx,
     session: Session,
+    background: BackgroundTasks,
+    push: Pusher,
     idempotency_key: Annotated[
         str, Header(min_length=1, max_length=120, pattern=r"^[a-zA-Z0-9_-]+$")
     ],
@@ -90,6 +109,8 @@ def book_shipment(
 ) -> ShipmentDetailOut:
     order = orders.book(session, user, body, idempotency_key, ctx.clock(), if_price_yen)
     result = orders.detail(session, order, ctx.qr)
+    message = f"{order.ref}: booked"
+    notify(session, background, push, user.id, result.id, message, ctx.clock())
     session.commit()
     return result
 
@@ -117,15 +138,29 @@ def get_shipment(
 
 
 @router.get("/driver/shipments")
-def list_driver_shipments(_: Driver) -> list[DriverShipmentOut]:
-    raise _not_built()
+def list_driver_shipments(user: Driver, session: Session) -> list[DriverShipmentOut]:
+    return orders.for_driver(session, user)
 
 
 @router.post("/scans")
-def scan(driver: Driver, body: ScanIn, ctx: Ctx, session: Session) -> ScanOut:
+def scan(
+    driver: Driver,
+    body: ScanIn,
+    ctx: Ctx,
+    session: Session,
+    background: BackgroundTasks,
+    push: Pusher,
+) -> ScanOut:
     if ctx.qr is None:
         raise HTTPException(503, "Scanning is not configured")
     result = scans.record(session, ctx.qr, driver, body, ctx.clock())
+    if not isinstance(result, str) and body.step in (ScanStep.pickup, ScanStep.delivery):
+        owner = session.scalar(
+            select(Order.shipper_id).join(Shipment).where(Shipment.id == result.shipment_id)
+        )
+        message = f"{result.ref}: {result.status.replace('_', ' ')}"
+        if owner is not None:
+            notify(session, background, push, owner, result.shipment_id, message, ctx.clock())
     session.commit()  # rejected scans are kept too
     if isinstance(result, str):
         raise HTTPException(SCAN_STATUS[result], result)
@@ -147,7 +182,24 @@ def admin_shipments(admin: AdminUser, ctx: Ctx, session: Session) -> list[Shipme
 @router.get("/admin/scans/rejected")
 def admin_rejected_scans(admin: AdminUser, ctx: Ctx, session: Session) -> list[RejectedScanOut]:
     _audit(session, ctx, admin)
-    raise _not_built()
+    rows = session.execute(
+        select(ScanEvent, Order.ref)
+        .outerjoin(Shipment, Shipment.id == ScanEvent.shipment_id)
+        .outerjoin(Order, Order.id == Shipment.order_id)
+        .where(ScanEvent.accepted.is_(False))
+        .order_by(ScanEvent.at.desc())
+        .limit(200)
+    )
+    return [
+        RejectedScanOut(
+            id=e.id,
+            shipment_ref=ref,
+            driver_id=e.driver_id,
+            reason=e.reason or "",
+            scanned_at=e.at,
+        )
+        for e, ref in rows
+    ]
 
 
 Manager = Annotated[User, Depends(require_roles(Role.ops_manager, Role.super_admin))]

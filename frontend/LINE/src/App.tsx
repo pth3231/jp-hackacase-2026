@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 
 import { restore, signOut, type User as Account } from "./auth";
-import { orders, type Order } from "./demo-data";
+import { toOrder, usePolled } from "./shipments";
+import type { components } from "../../shared/api-types";
 import { AuthGate } from "./screens/AuthGate";
 import { DeliveryDetail } from "./screens/DeliveryDetail";
 import { Kit } from "./screens/Kit";
@@ -12,7 +13,6 @@ import { Package, Route, User, Wallet } from "./ui/icons";
 import { EmptyState } from "./ui/states";
 import { TabBar } from "./ui/TabBar";
 import { Button } from "./ui/Button";
-import { Toast, useToast } from "./ui/Toast";
 
 const tabs = [
   { id: "orders", label: "Orders", icon: Package },
@@ -21,8 +21,7 @@ const tabs = [
   { id: "profile", label: "Profile", icon: User },
 ];
 
-type View =
-  { name: "list" } | { name: "detail"; order: Order } | { name: "tracking"; order: Order };
+type View = { name: "list" } | { name: "detail" | "tracking"; id: string };
 
 // Visitors must sign up (or sign in) before they see anything else.
 export function App() {
@@ -58,7 +57,11 @@ export function Home({ user, onSignOut }: { user: Account; onSignOut: () => void
   const [booking, setBooking] = useState(false);
   const [tab, setTab] = useState("orders");
   const [view, setView] = useState<View>({ name: "list" });
-  const { toast, show } = useToast();
+  // Paused while booking, so closing the form re-reads the list at once.
+  const { data, failed } = usePolled(booking ? null : "/api/shipments");
+  const listed = data as components["schemas"]["ShipmentOut"][] | null;
+  const orders = listed?.map(toOrder) ?? null;
+  const open = view.name === "list" ? undefined : orders?.find((o) => o.id === view.id);
 
   if (booking)
     return (
@@ -79,27 +82,24 @@ export function Home({ user, onSignOut }: { user: Account; onSignOut: () => void
     );
 
   const body = (() => {
-    if (view.name === "tracking")
+    if (view.name === "tracking" && open)
       return (
         <Tracking
-          order={view.order}
+          order={open}
           onBack={() => {
-            setView({ name: "detail", order: view.order });
+            setView({ name: "detail", id: open.id });
           }}
         />
       );
-    if (tab === "orders" && view.name === "detail")
+    if (tab === "orders" && view.name === "detail" && open)
       return (
         <DeliveryDetail
-          order={view.order}
+          order={open}
           onBack={() => {
             setView({ name: "list" });
           }}
           onTrack={() => {
-            setView({ name: "tracking", order: view.order });
-          }}
-          onDone={(m) => {
-            show(m, "success");
+            setView({ name: "tracking", id: open.id });
           }}
         />
       );
@@ -110,9 +110,10 @@ export function Home({ user, onSignOut }: { user: Account; onSignOut: () => void
             setBooking(true);
           }}
           orders={orders}
+          failed={failed}
           onOpen={(o) => {
             setTab("orders");
-            setView({ name: "detail", order: o });
+            setView({ name: "detail", id: o.id });
           }}
         />
       );
@@ -148,7 +149,6 @@ export function Home({ user, onSignOut }: { user: Account; onSignOut: () => void
           }}
         />
       )}
-      <Toast toast={toast} />
     </Shell>
   );
 }

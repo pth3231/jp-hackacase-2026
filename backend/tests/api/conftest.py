@@ -18,6 +18,7 @@ from app.core.config import Settings
 from app.db.session import get_db
 from app.domain.roles import Role
 from app.main import app
+from app.notifications import line_pusher
 
 ROOT = Path(__file__).resolve().parents[2]
 PEPPER = "test-pepper-" + "x" * 30
@@ -109,6 +110,7 @@ async def env(pg_url: str) -> AsyncIterator[Env]:
 
     app.dependency_overrides[get_db] = override_db
     app.dependency_overrides[get_ctx] = lambda: ctx
+    app.dependency_overrides[line_pusher] = lambda: None  # never message a real phone from tests
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://test"
     ) as client:

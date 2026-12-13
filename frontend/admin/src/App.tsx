@@ -2,6 +2,7 @@ import { useEffect, useState, type SyntheticEvent } from "react";
 import { Link, Navigate, Route, Routes } from "react-router-dom";
 
 import { Dispatch } from "./Dispatch";
+import { Scans } from "./Scans";
 import type { components } from "../../shared/api-types";
 
 export type Role = "ops_viewer" | "ops_manager" | "super_admin";
@@ -126,6 +127,10 @@ export function App({
       <Route
         path="/orders"
         element={session ? <Dispatch session={session} /> : <Navigate to="/login" replace />}
+      />
+      <Route
+        path="/scans"
+        element={session ? <Scans session={session} /> : <Navigate to="/login" replace />}
       />
       <Route path="*" element={<Navigate to="/login" replace />} />
     </Routes>

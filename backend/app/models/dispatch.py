@@ -95,6 +95,14 @@ class Order(Identified, Base):
     )
 
 
+class Notification(Identified, Base):
+    __tablename__ = "notifications"
+    user_id: Mapped[UUID] = col(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    shipment_id: Mapped[UUID] = col(ForeignKey("shipments.id"), index=True)
+    message: Mapped[str]
+    created_at: Mapped[datetime] = col(DateTime(timezone=True))
+
+
 class Item(Identified, Base):
     __tablename__ = "order_items"
     order_id: Mapped[UUID] = col(ForeignKey("orders.id"), index=True)

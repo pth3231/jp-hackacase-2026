@@ -15,16 +15,19 @@ from app.core.config import settings
 from app.domain.dispatch import required_documents
 from app.domain.goods import GoodsCategory, Reservation
 from app.domain.qr import QrCodec
-from app.domain.shipment_state import BOOKING_PATH, ShipmentStatus
+from app.domain.shipment_state import BOOKING_PATH, ShipmentStatus, transitions_for
 from app.models import User
 from app.models.dispatch import (
     Allocation,
     Document,
+    Hub,
     Item,
+    Leg,
     Order,
     OrderEvent,
     Shipment,
     ShipmentTransition,
+    Trip,
 )
 from app.shipments import scans
 from app.shipments.network import evaluate, load, lock_schedule
@@ -34,6 +37,7 @@ from app.shipments.schemas import (
     BookingIn,
     Custody,
     DocumentOut,
+    DriverShipmentOut,
     LegKind,
     ShipmentDetailOut,
     ShipmentLegOut,
@@ -193,23 +197,59 @@ def change(s: Session, o: Order, user: User, now: datetime, *, payment: bool) ->
     s.flush()
 
 
+def leg_out(s: Session, a: Allocation) -> ShipmentLegOut:
+    return ShipmentLegOut(
+        kind=LegKind(a.kind),
+        vehicle=a.leg.trip.vehicle.code,
+        trip_id=a.leg.trip_id,
+        departs_at=a.leg.departs_at,
+        arrives_at=a.leg.arrives_at,
+        from_name=s.get_one(Hub, a.leg.from_hub).name,
+        to_name=s.get_one(Hub, a.leg.to_hub).name,
+        custody=Custody(a.custody),
+    )
+
+
+def for_driver(s: Session, driver: User) -> list[DriverShipmentOut]:
+    """The shipments this driver carries, each cut down to the driver's own legs."""
+    carried = select(Allocation.shipment_id).join(Leg).join(Trip).where(Trip.driver_id == driver.id)
+    result = []
+    for sh in s.scalars(
+        select(Shipment).where(Shipment.id.in_(carried), Shipment.status != "cancelled")
+    ):
+        item = sh.order.items[0]
+        mine = [a for a in sh.allocations if a.leg.trip.driver_id == driver.id]
+        at = scans.progress(s, sh)
+        step, vehicle = None, None
+        if at.due is not None and transitions_for(at.due[0], ShipmentStatus(sh.status)) is not None:
+            trip = at.segments[at.due[1]][0].leg.trip
+            if trip.driver_id == driver.id:
+                step, vehicle = at.due[0], trip.vehicle.code
+        result.append(
+            DriverShipmentOut(
+                id=sh.id,
+                ref=sh.order.ref,
+                status=ShipmentStatus(sh.status),
+                temp_zone=TempZone(item.zone),
+                size=SizeClass(item.size),
+                quantity=item.quantity,
+                goods=GoodsCategory(item.goods),
+                reservation=Reservation(sh.reservation),
+                pickup_at=mine[0].leg.departs_at,
+                eta=mine[-1].leg.arrives_at,
+                legs=[leg_out(s, a) for a in mine],
+                next_step=step,
+                next_vehicle=vehicle,
+            )
+        )
+    return sorted(result, key=lambda x: x.pickup_at)
+
+
 def detail(s: Session, o: Order, qr: QrCodec | None = None) -> ShipmentDetailOut:
     """Pass `qr` only for the shipper who owns the order."""
     sh = o.shipment
     item = o.items[0]
-    legs = [
-        ShipmentLegOut(
-            kind=LegKind(a.kind),
-            vehicle=a.leg.trip.vehicle.code,
-            trip_id=a.leg.trip_id,
-            departs_at=a.leg.departs_at,
-            arrives_at=a.leg.arrives_at,
-            from_name=a.leg.from_hub,
-            to_name=a.leg.to_hub,
-            custody=Custody(a.custody),
-        )
-        for a in sh.allocations
-    ]
+    legs = [leg_out(s, a) for a in sh.allocations]
     timeline = [
         TransitionOut(
             status=ShipmentStatus(t.to_status),

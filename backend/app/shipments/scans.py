@@ -1,5 +1,6 @@
 """One transaction per scan. Every attempt is stored; the caller commits before answering."""
 
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from itertools import groupby
 
@@ -67,6 +68,24 @@ def log(
     )
 
 
+@dataclass(frozen=True)
+class Progress:
+    """Where a journey stands: its per-vehicle segments, scans done, and the scan due next."""
+
+    segments: list[list[Allocation]]
+    done: list[str]
+    due: tuple[ScanStep, int] | None
+
+
+def progress(s: Session, sh: Shipment) -> Progress:
+    segments = [list(g) for _, g in groupby(sh.allocations, lambda a: a.leg.trip_id)]
+    done = list(
+        s.scalars(select(ScanEvent.step).where(ScanEvent.shipment_id == sh.id, ScanEvent.accepted))
+    )
+    sequence = scan_sequence(len(segments))
+    return Progress(segments, done, sequence[len(done)] if len(done) < len(sequence) else None)
+
+
 def record(s: Session, qr: QrCodec, driver: User, body: ScanIn, now: datetime) -> ScanOut | str:
     """The accepted scan, or the reason it was rejected."""
     event = ScanEvent(
@@ -93,18 +112,12 @@ def record(s: Session, qr: QrCodec, driver: User, body: ScanIn, now: datetime) -
     if sh is None:
         return reject("invalid_token")
     event.shipment_id = sh.id
-    segments: list[list[Allocation]] = [
-        list(g) for _, g in groupby(sh.allocations, lambda a: a.leg.trip_id)
-    ]
+    at = progress(s, sh)
+    segments, expected = at.segments, at.due
     if all(seg[0].leg.trip.driver_id != driver.id for seg in segments):
         return reject("wrong_driver")
-    done = list(
-        s.scalars(select(ScanEvent.step).where(ScanEvent.shipment_id == sh.id, ScanEvent.accepted))
-    )
-    sequence = scan_sequence(len(segments))
-    expected = sequence[len(done)] if len(done) < len(sequence) else None
     if expected is None or expected[0] != body.step:
-        return reject("replay" if body.step in done else "wrong_state")
+        return reject("replay" if body.step in at.done else "wrong_state")
     moves = transitions_for(body.step, ShipmentStatus(sh.status))
     if moves is None:
         return reject("wrong_state")

@@ -192,6 +192,7 @@ class ShipmentDetailOut(ShipmentOut):
 
 class DriverShipmentOut(ShipmentCore):  # no price: a driver does not need it
     next_step: ScanStep | None
+    next_vehicle: str | None  # the vehicle the driver must name when scanning that step
 
 
 class Location(In):
