@@ -5,7 +5,6 @@ import {
   FlatList,
   PanResponder,
   Platform,
-  Pressable,
   StyleSheet,
   Text,
   View,
@@ -14,8 +13,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MapPin, Package, Route } from "lucide-react-native";
 
-import type { Order } from "../../shared/shipment";
-import type { Session } from "./api";
+import type { Order, Session } from "./api";
 import { fetchDemoRoute } from "./api";
 import { decodeGooglePolyline } from "./google-polyline";
 import {
@@ -66,11 +64,13 @@ export function RouteMapScreen({
   session,
   orders,
   onOpen,
+  covered,
 }: {
   apiUrl: string;
   session: Session;
   orders: Order[];
   onOpen: (order: Order) => void;
+  covered: boolean; // an open order hides the header and panel, not the map
 }) {
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
@@ -138,7 +138,7 @@ export function RouteMapScreen({
   );
 
   const panResponder = useMemo(() => {
-    let dragStartY = 0;
+    let dragStartY = points[activeSnap];
     return PanResponder.create({
       onMoveShouldSetPanResponder: (_event, gesture) => Math.abs(gesture.dy) > 4,
       onPanResponderGrant: () => {
@@ -148,7 +148,7 @@ export function RouteMapScreen({
       },
       onPanResponderMove: (_event, gesture) => {
         translateY.setValue(
-          Math.max(points.full, Math.min(points.collapsed, dragStartY + gesture.dy)),
+          Math.max(points.full, Math.min(points.minimized, dragStartY + gesture.dy)),
         );
       },
       onPanResponderRelease: (_event, gesture) => {
@@ -157,7 +157,7 @@ export function RouteMapScreen({
           gesture.dy,
           gesture.vy,
           points.full,
-          points.collapsed,
+          points.minimized,
         );
         moveToSnap(nearestRouteSheetSnap(projected, points));
       },
@@ -178,7 +178,7 @@ export function RouteMapScreen({
     if (order) setActiveOrderId(order.id);
   };
 
-  const snapOrder: RouteSheetSnap[] = ["collapsed", "half", "full"];
+  const snapOrder: RouteSheetSnap[] = ["minimized", "collapsed", "half", "full"];
   const snapValue = snapOrder.indexOf(activeSnap);
   const mapPaddingBottom = height > 0 ? height - points[activeSnap] + space.md : 0;
 
@@ -190,7 +190,10 @@ export function RouteMapScreen({
         onSelectStop={selectStop}
         mapPaddingBottom={mapPaddingBottom}
       />
-      <View pointerEvents="box-none" style={[styles.mapHeader, { top: insets.top + space.md }]}>
+      <View
+        pointerEvents="box-none"
+        style={[styles.mapHeader, { top: insets.top + space.md }, covered && styles.hidden]}
+      >
         <View style={styles.routeBadge}>
           <View style={styles.routeBadgeIcon}>
             <Route size={20} strokeWidth={2} color={color["primary-text"]} />
@@ -216,41 +219,46 @@ export function RouteMapScreen({
       </View>
 
       <Animated.View
-        style={[styles.sheet, { transform: [{ translateY }] }]}
+        style={[styles.sheet, { transform: [{ translateY }] }, covered && styles.hidden]}
         testID="route-orders-sheet"
       >
-        <Pressable
-          {...panResponder.panHandlers}
-          accessibilityActions={[
-            { name: "increment", label: "Expand order panel" },
-            { name: "decrement", label: "Collapse order panel" },
-          ]}
-          accessibilityLabel="Drag order panel to resize"
-          accessibilityRole="adjustable"
-          accessibilityValue={{ min: 0, max: 2, now: snapValue }}
-          onAccessibilityAction={(event) => {
-            const change = event.nativeEvent.actionName === "increment" ? 1 : -1;
-            moveToSnap(snapOrder[Math.max(0, Math.min(2, snapValue + change))] ?? snap);
-          }}
-          style={styles.dragHandle}
-          testID="route-sheet-handle"
-        >
-          <View style={styles.grip} />
-        </Pressable>
-        <View style={styles.sheetHeader}>
-          <View style={styles.sheetHeading}>
-            <Text accessibilityRole="header" style={[type.heading, styles.sheetTitle]}>
-              Orders
-            </Text>
-            <Text style={[type.meta, tabular, styles.sheetCount]}>
-              {`${visibleOrders.length.toString()} shown · ${orders.filter((order) => order.status !== "delivered").length.toString()} active`}
-            </Text>
+        {/* Not a Pressable: it would replace the drag handlers with its own. */}
+        <View {...panResponder.panHandlers}>
+          <View
+            accessible
+            accessibilityActions={[
+              { name: "increment", label: "Expand order panel" },
+              { name: "decrement", label: "Collapse order panel" },
+            ]}
+            accessibilityLabel="Drag order panel to resize"
+            accessibilityRole="adjustable"
+            accessibilityValue={{ min: 0, max: 3, now: snapValue }}
+            onAccessibilityAction={(event) => {
+              const change = event.nativeEvent.actionName === "increment" ? 1 : -1;
+              moveToSnap(
+                snapOrder[Math.max(0, Math.min(snapOrder.length - 1, snapValue + change))] ?? snap,
+              );
+            }}
+            style={styles.dragHandle}
+            testID="route-sheet-handle"
+          >
+            <View style={styles.grip} />
           </View>
-          {activeOrder && (
-            <Text numberOfLines={1} style={[type.meta, styles.activeRoute]}>
-              {activeOrder.from} → {activeOrder.to}
-            </Text>
-          )}
+          <View style={styles.sheetHeader}>
+            <View style={styles.sheetHeading}>
+              <Text accessibilityRole="header" style={[type.heading, styles.sheetTitle]}>
+                Orders
+              </Text>
+              <Text style={[type.meta, tabular, styles.sheetCount]}>
+                {`${visibleOrders.length.toString()} shown · ${orders.filter((order) => order.status !== "delivered").length.toString()} active`}
+              </Text>
+            </View>
+            {activeOrder && (
+              <Text numberOfLines={1} style={[type.meta, styles.activeRoute]}>
+                {activeOrder.from} → {activeOrder.to}
+              </Text>
+            )}
+          </View>
         </View>
         <View style={styles.search}>
           <SearchInput
@@ -272,6 +280,8 @@ export function RouteMapScreen({
           <Text style={[type.meta, styles.listHint]}>Tap an order to open its details</Text>
         </View>
         <FlatList
+          testID="route-orders-list"
+          contentContainerStyle={{ paddingBottom: points[activeSnap] }}
           data={visibleOrders}
           keyExtractor={(order) => order.id}
           keyboardShouldPersistTaps="handled"
@@ -345,6 +355,7 @@ const styles = StyleSheet.create({
   errorNotice: { alignItems: "flex-start", borderWidth: 1, borderColor: color["danger-soft"] },
   noticeText: { color: color["primary-text"] },
   errorText: { color: color["danger-text"] },
+  hidden: { display: "none" },
   sheet: {
     position: "absolute",
     top: 0,

@@ -9,6 +9,8 @@ from app.models import AuthEvent
 from tests.api.conftest import Env, bearer
 
 PRICE = {
+    "weight_kg": 1,
+    "volume_m3": 0.1,
     "trip_id": str(uuid.UUID(int=1)),
     "origin_hub": "H-KOT",
     "destination_hub": "H-OKU",
@@ -20,8 +22,19 @@ PRICE = {
     "goods": "medicine",
     "reservation": "hard",
 }
-BOOKING = {**PRICE, "no_hazardous_goods": True}
-SCAN = {"token": "opaque-token", "location": {"lat": 35.645, "lng": 139.826}}
+BOOKING = {
+    **PRICE,
+    "payment_method": "cash",
+    "description": "produce",
+    "business_name": "farm",
+    "no_hazardous_goods": True,
+}
+SCAN = {
+    "token": "opaque-token",
+    "step": "pickup",
+    "vehicle": "T-001",
+    "location": {"lat": 35.645, "lng": 139.826},
+}
 
 ANY = frozenset(Role)
 SHIPPER = frozenset({Role.shipper})
@@ -55,10 +68,17 @@ async def test_every_endpoint_denies_by_default(
 ) -> None:
     headers = {} if role is None else bearer((await env.make_user(role))[1])
 
+    headers["Idempotency-Key"] = "contract"
     response = await env.client.request(method, url, headers=headers, json=body)
 
     # 501: the caller is allowed in, the behaviour is not built yet.
     expected = 401 if role is None else (501 if role in allowed else 403)
+    if role in allowed and url not in {
+        "/api/scans",
+    }:
+        expected = 404 if method == "POST" or url.startswith("/api/shipments/") else 200
+    if role in allowed and url == "/api/scans":
+        expected = 400  # allowed in; the placeholder token is not a real QR
     assert response.status_code == expected
 
 
@@ -79,7 +99,9 @@ async def test_booking_rejects_invalid_requests(env: Env, change: Mapping[str, o
     _, token = await env.make_user(Role.shipper)
 
     response = await env.client.post(
-        "/api/shipments", headers=bearer(token), json={**BOOKING, **change}
+        "/api/shipments",
+        headers={**bearer(token), "Idempotency-Key": "validation"},
+        json={**BOOKING, **change},
     )
 
     assert response.status_code == 422
@@ -88,7 +110,11 @@ async def test_booking_rejects_invalid_requests(env: Env, change: Mapping[str, o
 async def test_booking_without_the_goods_declaration_is_rejected(env: Env) -> None:
     _, token = await env.make_user(Role.shipper)
 
-    response = await env.client.post("/api/shipments", headers=bearer(token), json=PRICE)
+    response = await env.client.post(
+        "/api/shipments",
+        headers={**bearer(token), "Idempotency-Key": "validation"},
+        json={k: v for k, v in BOOKING.items() if k != "no_hazardous_goods"},
+    )
 
     assert response.status_code == 422
 

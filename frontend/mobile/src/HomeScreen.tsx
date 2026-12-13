@@ -1,15 +1,17 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Package, Route, User, Wallet } from "lucide-react-native";
 
-import { orders, type Order } from "../../shared/shipment";
-import type { Session } from "./api";
+import { fetchDriverShipments, type Order, type Session } from "./api";
 import { DetailScreen } from "./DetailScreen";
 import { RouteMapScreen } from "./RouteMapScreen";
 import { RouteManagementScreen } from "./RouteManagementScreen";
 import { color, size, space, type, weight } from "./theme";
 import { Button, EmptyState, TabBar, Toast, useToast, type TabSpec } from "./ui";
+
+// How often the driver's list is re-read, so new bookings appear without a restart.
+const REFRESH_MS = 10_000;
 
 const tabs: TabSpec[] = [
   { id: "orders", label: "Orders", icon: Package },
@@ -46,24 +48,58 @@ export function HomeScreen({
   onSignOut: () => void;
 }) {
   const [tab, setTab] = useState("orders");
-  const [open, setOpen] = useState<Order | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [orders, setOrders] = useState<Order[]>([]);
   const { toast, show } = useToast();
+  const open = orders.find((o) => o.id === openId);
+
+  const load = useCallback(() => {
+    if (session.role !== "delivery") return;
+    fetchDriverShipments(apiUrl, session.token)
+      .then(setOrders)
+      .catch(() => {
+        show("Could not load your shipments.", "danger");
+      });
+  }, [apiUrl, session, show]);
+
+  useEffect(() => {
+    load();
+    const timer = setInterval(load, REFRESH_MS);
+    return () => {
+      clearInterval(timer);
+    };
+  }, [load]);
 
   const body = (() => {
-    if (tab === "orders" && open)
-      return (
-        <DetailScreen
-          order={open}
-          onBack={() => {
-            setOpen(null);
-          }}
-          onDone={(m) => {
-            show(m, "success");
-          }}
-        />
-      );
     if (tab === "orders")
-      return <RouteMapScreen apiUrl={apiUrl} session={session} orders={orders} onOpen={setOpen} />;
+      return (
+        // The map stays mounted under the open order, so it does not reload or move.
+        <View style={styles.fill}>
+          <RouteMapScreen
+            apiUrl={apiUrl}
+            session={session}
+            orders={orders}
+            onOpen={(o) => {
+              setOpenId(o.id);
+            }}
+            covered={open !== undefined}
+          />
+          {open && (
+            <DetailScreen
+              apiUrl={apiUrl}
+              token={session.token}
+              order={open}
+              onBack={() => {
+                setOpenId(null);
+              }}
+              onScanned={() => {
+                show("Scan accepted", "success");
+                load();
+              }}
+            />
+          )}
+        </View>
+      );
     if (tab === "route") return <RouteManagementScreen />;
     if (tab === "profile") return <Profile session={session} onSignOut={onSignOut} />;
     return (
@@ -85,7 +121,7 @@ export function HomeScreen({
         active={tab}
         onSelect={(id) => {
           setTab(id);
-          setOpen(null);
+          setOpenId(null);
         }}
       />
       <Toast toast={toast} />

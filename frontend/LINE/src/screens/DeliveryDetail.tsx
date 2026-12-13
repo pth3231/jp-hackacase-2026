@@ -1,41 +1,28 @@
-import { useState } from "react";
+import { QRCodeSVG } from "qrcode.react";
 
-import { yen, type Order } from "../demo-data";
-import { nextDriverAction } from "../shipment-flow";
+import { usePolled, type Order, type ShipmentDetail } from "../shipments";
 import { Avatar } from "../ui/Avatar";
-import { Button, IconButton } from "../ui/Button";
+import { IconButton } from "../ui/Button";
 import { Card } from "../ui/Card";
-import { ArrowLeft, Banknote, Clock, Phone, Ruler, Share2, Truck, Package } from "../ui/icons";
+import { ArrowLeft, Banknote, Clock, Share2, Truck, Package } from "../ui/icons";
 import { MapCanvas, MapMarker, RouteLine } from "../ui/map";
 import { StatStrip } from "../ui/StatStrip";
-import { StatusPill, type ShipmentStatus } from "../ui/StatusPill";
+import { StatusPill } from "../ui/StatusPill";
 import { TopBar } from "../ui/TopBar";
 
 export function DeliveryDetail({
   order,
   onBack,
   onTrack,
-  onDone,
 }: {
   order: Order;
   onBack: () => void;
   onTrack: () => void;
-  onDone: (message: string) => void;
 }) {
-  const [status, setStatus] = useState<ShipmentStatus>(order.status);
-  const [busy, setBusy] = useState(false);
-  const current = nextDriverAction(status);
-
-  const advance = () => {
-    if (!current) return;
-    setBusy(true);
-    // Stand-in for the scan/API round trip; resolves immediately in the demo.
-    queueMicrotask(() => {
-      setBusy(false);
-      onDone(current.toast);
-      setStatus(current.next);
-    });
-  };
+  const data = usePolled(`/api/shipments/${order.id}`).data as ShipmentDetail | null;
+  const status = data?.status ?? order.status;
+  // Nothing left to scan once it has arrived or was called off.
+  const token = status === "delivered" || status === "cancelled" ? null : data?.qr_token;
 
   return (
     <>
@@ -60,7 +47,7 @@ export function DeliveryDetail({
           </IconButton>
         }
       />
-      <div className="absolute inset-x-0 bottom-tabbar z-sheet space-y-3 px-3 pb-3">
+      <div className="absolute inset-x-0 bottom-tabbar z-sheet max-h-3/4 overflow-y-auto px-3 pb-3">
         <Card floating>
           <div className="mb-4 flex items-center gap-3">
             <Avatar name={order.to} size="lg" />
@@ -74,27 +61,23 @@ export function DeliveryDetail({
             label="Stop details"
             items={[
               { icon: Clock, value: order.eta, label: "ETA" },
-              { icon: Ruler, value: `${order.km.toFixed(1)} km`, label: "Distance" },
-              { icon: Banknote, value: order.cod > 0 ? yen(order.cod) : "Prepaid", label: "COD" },
+              { icon: Banknote, value: `¥${order.price.toLocaleString()}`, label: "Fare" },
+              { icon: Package, value: `¥${order.saving.toLocaleString()}`, label: "Saved" },
             ]}
           />
-          <h3 className="mt-4 text-row font-semibold">Hand over at the pickup spot</h3>
-          <p className="mt-1 text-body text-fg-muted">Scan the parcel QR, then confirm.</p>
-          <div className="mt-4">
-            <Button variant="secondary" full icon={<Phone size={20} strokeWidth={1.75} />}>
-              Call customer
-            </Button>
-          </div>
+          {token && (
+            <>
+              <h3 className="mt-4 text-row font-semibold">Show this QR to the driver</h3>
+              <QRCodeSVG
+                value={token}
+                size={208}
+                marginSize={2}
+                title={`Parcel QR for ${order.ref}`}
+                className="mx-auto mt-3"
+              />
+            </>
+          )}
         </Card>
-        {current ? (
-          <Button size="lg" full loading={busy} onClick={advance}>
-            {current.label}
-          </Button>
-        ) : (
-          <Button size="lg" full disabled>
-            Delivered
-          </Button>
-        )}
       </div>
     </>
   );

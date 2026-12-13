@@ -1,4 +1,4 @@
-"""Request and response types agreed for the demo. Endpoints are stubs until each task lands."""
+"""Shared shipment and order contracts."""
 
 import uuid
 from datetime import datetime
@@ -8,6 +8,7 @@ from typing import Annotated, Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.domain.goods import GoodsCategory, Reservation, check_goods
+from app.domain.shipment_state import ScanStep, ShipmentStatus
 
 
 class TempZone(StrEnum):
@@ -25,22 +26,6 @@ class SizeClass(StrEnum):
     pallet = "pallet"
 
 
-class ShipmentStatus(StrEnum):
-    draft = "draft"
-    reserved = "reserved"
-    confirmed = "confirmed"
-    assigned = "assigned"
-    awaiting_pickup = "awaiting_pickup"
-    picked_up = "picked_up"
-    in_transit = "in_transit"
-    delivered = "delivered"
-    cancelled = "cancelled"
-    bumped = "bumped"
-    failed_pickup = "failed_pickup"
-    failed_delivery = "failed_delivery"
-    exception = "exception"
-
-
 class LegKind(StrEnum):
     first_mile = "first_mile"
     truck = "truck"
@@ -51,13 +36,6 @@ class Custody(StrEnum):
     planned = "planned"
     loaded = "loaded"
     unloaded = "unloaded"
-
-
-class ScanStep(StrEnum):
-    pickup = "pickup"
-    hub_in = "hub_in"
-    hub_out = "hub_out"
-    delivery = "delivery"
 
 
 class HubKind(StrEnum):
@@ -97,6 +75,10 @@ class ZoneCapacity(Out):
 
 
 class LegOut(Out):
+    vehicle: str
+    vehicle_kind: str
+    available: bool
+
     id: uuid.UUID
     trip_id: uuid.UUID
     truck_route: str
@@ -128,6 +110,10 @@ class Van(In):
 
 
 class PriceIn(In):
+    # Total cargo measurements, rounded up to grams and litres for allocation.
+    weight_kg: float = Field(gt=0, le=100000, allow_inf_nan=False)
+    volume_m3: float = Field(gt=0, le=1000, allow_inf_nan=False)
+
     trip_id: uuid.UUID
     origin_hub: str = Field(min_length=1, max_length=20)
     destination_hub: str = Field(min_length=1, max_length=20)
@@ -146,6 +132,12 @@ class PriceIn(In):
 
 
 class BookingIn(PriceIn):
+    payment_method: Literal["cash", "card", "bank_transfer"]
+    description: str = Field(min_length=1, max_length=100, pattern=r"\S")
+    business_name: str = Field(min_length=1, max_length=80, pattern=r"\S")
+    address: str = Field(default="", max_length=120)
+    confirm_duplicate: bool = False
+
     no_hazardous_goods: Literal[True]  # the shipper's declaration
 
 
@@ -156,6 +148,10 @@ class PriceOut(Out):
 
 
 class ShipmentLegOut(Out):
+    vehicle: str
+    trip_id: uuid.UUID
+    departs_at: datetime
+    arrives_at: datetime
     kind: LegKind
     from_name: str
     to_name: str
@@ -177,6 +173,8 @@ class ShipmentCore(Out):
 
 
 class ShipmentOut(ShipmentCore):
+    order_id: uuid.UUID
+
     price_yen: int
     saving_yen: int
 
@@ -194,6 +192,7 @@ class ShipmentDetailOut(ShipmentOut):
 
 class DriverShipmentOut(ShipmentCore):  # no price: a driver does not need it
     next_step: ScanStep | None
+    next_vehicle: str | None  # the vehicle the driver must name when scanning that step
 
 
 class Location(In):
@@ -203,6 +202,8 @@ class Location(In):
 
 class ScanIn(In):
     token: str = Field(min_length=1, max_length=2000)
+    step: ScanStep  # what the driver means to do, so a double scan is not read as the next step
+    vehicle: str = Field(min_length=1, max_length=40)
     location: Location | None = None
 
 
@@ -226,3 +227,42 @@ class NotificationOut(Out):
     shipment_id: uuid.UUID | None
     message: str
     created_at: datetime
+
+
+class DocumentOut(Out):
+    id: uuid.UUID
+    kind: str
+    number: str
+    status: str
+
+
+class AdminOrder(Out):
+    id: uuid.UUID
+    ref: str
+    shipper: str
+    address: str
+    created_at: datetime
+    description: str
+    quantity: int
+    weight_kg: float
+    volume_m3: float
+    payment_method: str
+    payment_status: str
+    status: str
+    price_yen: int
+    shipment: ShipmentDetailOut
+    vehicles: list[str]
+    documents: list[DocumentOut]
+
+
+class Page(Out):
+    items: list[AdminOrder]
+    total: int
+
+
+class Manifest(Out):
+    code: str
+    kind: str
+    status: str
+    legs: list[AdminLegOut]
+    orders: list[AdminOrder]

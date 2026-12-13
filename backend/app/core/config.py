@@ -5,6 +5,10 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
+    pdf_font_path: str = str(
+        Path(__file__).resolve().parents[1] / "shipments/fonts/BIZUDGothic-Regular.ttf"
+    )
+    pdf_issuer: str = "Kaeribin"
     model_config = SettingsConfigDict(
         env_file=Path(__file__).resolve().parents[3] / ".env",
         env_file_encoding="utf-8",
@@ -18,7 +22,11 @@ class Settings(BaseSettings):
     auth_pepper: SecretStr = SecretStr("")
     auth_jwt_secret: SecretStr = SecretStr("")
     auth_token_ttl_minutes: int = 30
+    qr_secret: SecretStr = SecretStr("")  # >= 32 chars; no QR codes and no scanning until set
     google_routes_api_key: SecretStr = SecretStr("")
+    # LINE Messaging API push to one demo phone; nothing is sent unless both are set.
+    line_channel_access_token: SecretStr = SecretStr("")
+    line_demo_user_id: str = ""
     cors_origins: str = ""  # comma-separated browser origins allowed to call the API (dev only)
     auth_cookie_secure: bool = True  # set false only for plain-http local runs
     auth_argon_time_cost: int = 3

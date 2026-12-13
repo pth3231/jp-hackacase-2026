@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import type { Order } from "../demo-data";
+import type { Order } from "../shipments";
 import { Avatar } from "../ui/Avatar";
 import { BottomSheet, type Snap } from "../ui/BottomSheet";
 import { ChipRow, DropdownChip, FilterButton, FilterChip } from "../ui/Chip";
@@ -13,18 +13,23 @@ import { EmptyState, SkeletonRow } from "../ui/states";
 import { statusLabel, statusTone } from "../ui/StatusPill";
 import { TopBar } from "../ui/TopBar";
 
-const pins: Record<string, [number, number]> = {
-  "1": [250, 260],
-  "2": [150, 300],
-  "3": [100, 190],
-  "4": [300, 170],
-};
+// Stylised map: positions are decoration, not geography.
+const pins: [number, number][] = [
+  [250, 260],
+  [150, 300],
+  [100, 190],
+  [300, 170],
+];
 
 export function ShipperHome({
   orders,
   onOpen,
+  book,
+  failed = false,
 }: {
   orders: Order[] | null;
+  failed?: boolean;
+  book?: () => void;
   onOpen: (o: Order) => void;
 }) {
   const [snap, setSnap] = useState<Snap>("half");
@@ -40,13 +45,13 @@ export function ShipperHome({
     <>
       <MapCanvas>
         {(orders ?? []).map((o, i) => {
-          const [x, y] = pins[o.id] ?? [200, 400];
+          const [x, y] = pins[i] ?? [200, 400];
           return (
             <MapMarker
               key={o.id}
               x={x}
               y={y}
-              icon={o.direction === "return" ? Package : Truck}
+              icon={o.saving > 0 ? Package : Truck}
               label={o.eta}
               active={i === 0}
             />
@@ -74,6 +79,14 @@ export function ShipperHome({
                   {orders ? `${shown.length.toString()} shown` : "Loading"}
                 </span>
               </div>
+              {book && (
+                <button
+                  className="w-full rounded-xl bg-primary p-3 font-bold text-on-primary"
+                  onClick={book}
+                >
+                  Book transport
+                </button>
+              )}
               <SearchInput
                 label="Search orders"
                 placeholder="Search by ref or place"
@@ -109,13 +122,18 @@ export function ShipperHome({
               <FilterButton />
             </ChipRow>
           </div>
-          {orders === null ? (
+          {failed && (
+            <p role="alert" className="px-4 py-3 text-body text-fg-muted">
+              Could not load your orders.
+            </p>
+          )}
+          {orders === null && !failed ? (
             <ul>
               {[0, 1, 2].map((k) => (
                 <SkeletonRow key={k} />
               ))}
             </ul>
-          ) : shown.length === 0 ? (
+          ) : orders === null ? null : shown.length === 0 ? (
             <EmptyState
               icon={Package}
               title="No orders match"
@@ -128,7 +146,7 @@ export function ShipperHome({
                   key={o.id}
                   avatar={<Avatar name={o.to} />}
                   title={`${o.ref} · ${o.to}`}
-                  meta={`${o.km.toFixed(1)} km`}
+                  meta={`¥${o.price.toLocaleString()}${o.saving > 0 ? ` · saved ¥${o.saving.toLocaleString()}` : ""}`}
                   status={{ text: statusLabel(o.status), tone: statusTone(o.status) }}
                   trailing={<span className="text-meta font-semibold tabular-nums">{o.eta}</span>}
                   onClick={() => {

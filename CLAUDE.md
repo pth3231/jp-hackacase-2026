@@ -13,6 +13,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 | `frontend/mobile/` | Driver app (camera QR scan, push, offline scan queue) | React Native + TypeScript, Expo |
 | `frontend/admin/` | Internal admin web, gatekept | React + TypeScript + Vite |
 | `frontend/shared/` | `openapi.json` + generated `api-types.ts` (never hand-edit) | openapi-typescript |
+| `phone-agent/` | Japanese phone-call booking service; talks to the API over HTTP only, rules not a model | FastAPI, uv |
 | `automation/` | Playwright E2E, runs against **production builds** (`vite preview`), never dev servers | Playwright |
 | `docs/` | `adr/` decisions, `system-architecture.png` | |
 
@@ -22,7 +23,7 @@ Backend modules follow the architecture diagram: auth, route & schedule, booking
 
 Prefer the scripts (work from any directory): `scripts/setup.sh` (once), `scripts/test.sh [--fast] [backend|admin|LINE|mobile|e2e]`, `scripts/build.sh`, `scripts/run.sh [backend admin LINE]`, `scripts/run.sh mobile`, or `scripts/run.sh --clean [--docker]` (stop stray dev processes). Per-app commands below.
 
-Local services: `docker compose up -d` (PostgreSQL 16, S3 emulator `adobe/s3mock`; MinIO images are no longer pullable). Env vars: copy `.env.example` to `.env`. Auth needs `AUTH_PEPPER` and `AUTH_JWT_SECRET` (each >= 32 chars; auth routes answer 503 until set; changing the pepper invalidates all password hashes); optional `AUTH_TOKEN_TTL_MINUTES`.
+Local services: `docker compose up -d` (PostgreSQL 16, S3 emulator `adobe/s3mock`; MinIO images are no longer pullable). Env vars: copy `.env.example` to `.env`. Auth needs `AUTH_PEPPER` and `AUTH_JWT_SECRET` (each >= 32 chars; auth routes answer 503 until set; changing the pepper invalidates all password hashes); optional `AUTH_TOKEN_TTL_MINUTES`. QR codes and `/api/scans` need `QR_SECRET` (>= 32 chars). LINE messages are pushed only when both `LINE_CHANNEL_ACCESS_TOKEN` and `LINE_DEMO_USER_ID` are set.
 First `super_admin`: set `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD`, then `cd backend && uv run python -m scripts.bootstrap_admin` (no-op if one exists). Public sign-up creates shippers only; a `super_admin` provisions every other role.
 
 | Where | Install | Test | Single test | Lint / types |
@@ -32,7 +33,7 @@ First `super_admin`: set `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD`,
 | `frontend/mobile` | `npm ci` | `npm test` / `npm run test:cov` | `npx jest -t "name"` | `npm run lint && npm run typecheck` |
 | `automation/` | `npm ci && npx playwright install chromium` | `npm run e2e` (builds admin, then runs) | `npx playwright test -g "name"` | `npm run lint` |
 
-Run: backend `uv run uvicorn app.main:app --reload`; web apps `npm run dev`; driver app `npx expo start`.
+Run: phone agent `cd phone-agent && uv run python -m agent` (needs `PHONE_DESK_EMAIL`, `PHONE_DESK_PASSWORD`); backend `uv run uvicorn app.main:app --reload`; web apps `npm run dev`; driver app `npx expo start`.
 After ANY API change run `make contract` (regenerates `frontend/shared/openapi.json` and types); a backend test and CI fail on stale output.
 Pre-commit hooks: `cd backend && uv run pre-commit install` once. They run lint, types and fast tests on changed apps.
 Expo SDK changes often: before touching Expo/RN APIs read `frontend/mobile/AGENTS.md` and use the versioned docs it links. Add Expo packages with `npx expo install`.
@@ -85,3 +86,10 @@ Expo SDK changes often: before touching Expo/RN APIs read `frontend/mobile/AGENT
 - Shippers: LINE Login, verify the LIFF ID token on the server. Drivers: accounts provisioned by their carrier, tied to that carrier's vehicles.
 - APPI: minimise personal data, encrypt sensitive fields, never put personal data in logs or QR codes. Blobs only via short-lived presigned URLs (ADR `docs/adr/0001-blob-storage.md`).
 - Never commit `.env`; add new variables to `.env.example` in the same change.
+
+### Order dispatch
+Booking uses app/shipments and app/models/dispatch.py. Revision 0005 adds the
+network and order tables. On a fresh disposable demo target only, run
+`cd backend && uv run python -m scripts.seed_dispatch` after migration.
+PDF_FONT_PATH overrides the bundled Japanese TTF and PDF_ISSUER sets the issuer
+for new document snapshots. See backend/README.md for demo limitations.
