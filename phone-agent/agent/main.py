@@ -2,6 +2,7 @@ import uuid
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -33,6 +34,8 @@ class Started(Reply):
 
 def create_app(backend: Backend) -> FastAPI:
     app = FastAPI(title="kaeribin phone agent")
+    # A rebound DNS name reaches this machine under its own host name: refuse all but ours.
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
     calls: dict[str, Call] = {}
 
     @app.get("/", response_class=HTMLResponse)
