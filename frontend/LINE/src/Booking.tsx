@@ -24,6 +24,7 @@ function journeys(legs: Leg[]) {
 }
 export function Booking({ name, close }: { name: string; close: () => void }) {
   const [legs, setLegs] = useState<Leg[]>([]);
+  const [hubs, setHubs] = useState<Schema["HubOut"][]>([]);
   const [recent, setRecent] = useState<Schema["ShipmentOut"][]>([]);
   const [choice, setChoice] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -34,15 +35,16 @@ export function Booking({ name, close }: { name: string; close: () => void }) {
   useEffect(() => {
     let live = true;
     void Promise.all(
-      ["legs", "shipments"].map(async (p) => {
+      ["legs", "shipments", "hubs"].map(async (p) => {
         const response = await fetch("/api/" + p);
         if (!response.ok) throw new Error();
         return (await response.json()) as unknown;
       }),
     )
-      .then(([network, history]) => {
+      .then(([network, history, places]) => {
         if (live) {
           setLegs(network as Leg[]);
+          setHubs(places as Schema["HubOut"][]);
           setRecent(history as Schema["ShipmentOut"][]);
         }
       })
@@ -197,17 +199,16 @@ export function Booking({ name, close }: { name: string; close: () => void }) {
               Van {mode}
               <select className={input} name={mode} key={choice}>
                 <option value="">Use hub</option>
-                {legs
+                {hubs
                   .filter(
-                    (l) =>
-                      l.vehicle_kind === "van" &&
-                      l.available &&
-                      (mode === "pickup"
-                        ? l.to_hub === selected?.first.from_hub
-                        : l.from_hub === selected?.last.to_hub),
+                    (h) =>
+                      h.served_by ===
+                      (mode === "pickup" ? selected?.first.from_hub : selected?.last.to_hub),
                   )
-                  .map((l) => (
-                    <option key={l.id}>{mode === "pickup" ? l.from_hub : l.to_hub}</option>
+                  .map((h) => (
+                    <option key={h.code} value={h.code}>
+                      {h.name}
+                    </option>
                   ))}
               </select>
             </label>

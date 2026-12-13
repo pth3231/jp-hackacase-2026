@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-const LINE = "http://localhost:4174";
+const LINE = "http://localhost:4274";
 const PASSWORD = "correct horse battery";
 
 // Real browser, real LINE production build, real API and PostgreSQL (see playwright.config.ts).

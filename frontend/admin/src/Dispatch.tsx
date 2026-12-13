@@ -327,6 +327,7 @@ export function Dispatch({ session }: { session: Account }) {
                       {l.available ? "Available" : "Unavailable"} · {Math.round(l.fill_rate * 100)}%
                       full
                     </span>
+                    {l.empty_km > 0 && <span>Empty run {l.empty_km} km</span>}
                     {l.capacity.map((c) => (
                       <span key={c.temp_zone}>
                         {c.temp_zone} · {c.kg_free} kg / {c.m3_free} m³ / {c.pallets_free} pallets
