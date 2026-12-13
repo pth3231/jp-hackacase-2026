@@ -19,6 +19,12 @@ describe("route order sheet snap points", () => {
     expect(points.half).toBeLessThan(points.collapsed);
   });
 
+  test("can be pushed below collapsed until only the header shows, like Google Maps", () => {
+    expect(points.minimized).toBe(800 - 100);
+    expect(nearestRouteSheetSnap(points.minimized - 12, points)).toBe("minimized");
+    expect(normalizeRouteSheetSnap("minimized")).toBe("minimized");
+  });
+
   test("normalizes snap names left over from an older app session", () => {
     expect(normalizeRouteSheetSnap("peek")).toBe("collapsed");
     expect(normalizeRouteSheetSnap("half")).toBe("half");

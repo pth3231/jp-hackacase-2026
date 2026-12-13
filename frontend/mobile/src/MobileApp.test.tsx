@@ -297,6 +297,64 @@ describe("signed in (same shell as the web app)", () => {
     expect(screen.getByText("Ome · Return run")).toBeTruthy();
   });
 
+  test("dragging the handle opens the order panel fully or lowers it to a peek", async () => {
+    jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(true);
+    await signedIn();
+    await fireEvent(screen.getByTestId("route-orders-sheet"), "layout", {
+      nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 800 } },
+    });
+    const touch = (pageY: number, time: number) => ({
+      nativeEvent: { touches: [{}] },
+      persist: () => undefined,
+      touchHistory: {
+        indexOfSingleActiveTouch: 0,
+        mostRecentTimeStamp: time,
+        numberActiveTouches: 1,
+        touchBank: [
+          {
+            touchActive: true,
+            startPageX: 0,
+            startPageY: 600,
+            startTimeStamp: 0,
+            currentPageX: 0,
+            currentPageY: pageY,
+            currentTimeStamp: time,
+            previousPageX: 0,
+            previousPageY: 600,
+            previousTimeStamp: 0,
+          },
+        ],
+      },
+    });
+    const handle = () => screen.getByTestId("route-sheet-handle");
+    // Collapsed, the panel is pushed 520 down, so the list needs that much room to scroll.
+    expect(screen.getByTestId("route-orders-list").props.contentContainerStyle).toEqual({
+      paddingBottom: 520,
+    });
+    // fireEvent skips views that claim a gesture only on move, so call the handlers
+    // React Native would: those of the nearest view up from the handle that has them.
+    const dragTo = async (pageY: number) => {
+      let view = handle();
+      while (!view.props["onResponderRelease"] && view.parent) view = view.parent;
+      const responder = view.props as Record<string, (event: unknown) => void>;
+      await act(() => {
+        responder["onMoveShouldSetResponder"]?.(touch(600, 1));
+        responder["onResponderGrant"]?.(touch(600, 2));
+        responder["onResponderMove"]?.(touch(pageY, 500));
+        responder["onResponderRelease"]?.(touch(pageY, 501));
+      });
+    };
+
+    await dragTo(100);
+    expect(handle().props.accessibilityValue).toMatchObject({ now: 3 });
+
+    await dragTo(1600);
+    expect(handle().props.accessibilityValue).toMatchObject({ now: 0 });
+    expect(screen.getByTestId("route-orders-list").props.contentContainerStyle).toEqual({
+      paddingBottom: 700,
+    });
+  });
+
   test("shows Google Routes configuration errors instead of drawing a fallback line", async () => {
     fetchMock.mockImplementation((url: string) =>
       url.endsWith("/api/maps/routes/okutama-demo")
