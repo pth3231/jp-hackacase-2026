@@ -20,29 +20,30 @@ flowchart LR
   E -.-> G
 ```
 
-## Progress (checked 2026-12-13 on `develop`, 4c953fb plus uncommitted work)
+## Progress (checked 2026-12-13 on `develop`, 3353e63)
 
 ✅ done · 🟡 partly done · ⬜ not done. Task numbers below carry the same marks.
 
-All suites pass after tasks 4, 5, 8, 9, 10 and 11: backend 289 (98% line coverage), admin 13, LINE 51, mobile 43, E2E 3; lint, types and dependency check clean. Booking → pickup scan → delivery scan was run in a browser with scans sent through the API. Not run: phone camera, real LINE push.
+All suites pass: backend 291, admin 14, LINE 52, mobile 44, phone agent 39, E2E 4; lint and types clean. Not run: phone camera and location on a device, real LINE push.
 
 | Task | State | Evidence, and what is left |
 |---|---|---|
 | 0a | 🟡 | Role tests added (#29). No record of the check by hand |
 | 0b | ⬜ | No record of a run on the demo phone |
 | 0c, 0d | ✅ | Schemas and stubs (#30); cuts approved |
-| 1 | 🟡 | Tables, migrations, demo drivers work (#31, #34). Seed has only T1 (ambient and chilled truck) and V-OKU with one stop; **T2 is missing**. Notifications table added later (migration 0007) |
+| 1 | ✅ | T1 and T2 trucks both directions, five van loops and their stops, seeded on a fresh database only. The booking form offers every stop of a loop |
 | 2 | ✅ | Booking locks legs; test for the last slot gives one 201, one 409 (#31) |
 | 3 | ✅ | Allowed-transition table with actor, time, location log (#34) |
 | 4 | ✅ | Booking form loads `GET /api/legs` and books; Orders lists the shipper's real shipments. Checked in a browser against a fresh database |
 | 5 | ✅ | `GET /api/driver/shipments` lists the driver's own legs and next scan; driver app home and detail use it |
-| 6 | 🟡 | `/api/admin/legs` and `/api/admin/shipments` work, role tests only. Empty-leg km is fixed at 0 |
+| 6 | ✅ | Fill rate and straight-line empty-leg km in the API and the admin Trucks view |
 | 7 | ✅ | `POST /api/scans` with expired, tampered, replayed, wrong driver, vehicle and state tests (#34) |
 | 8 | ✅ | Parcel QR on the order screen, status and timeline refresh every 5 s. Checked in a browser; not yet scanned by a camera |
-| 9 | 🟡 | Order detail opens the scanner and sends the scan; tested with a mocked camera, not yet on a phone. No location sent |
+| 9 | 🟡 | Order detail opens the scanner and sends the scan with location; tested with a mocked camera and location, not yet on a phone |
 | 10 | 🟡 | Booked, picked up and delivered are saved (`/api/notifications`) and pushed when `LINE_CHANNEL_ACCESS_TOKEN` and `LINE_DEMO_USER_ID` are set. No real push sent yet |
 | 11 | ✅ | `/api/admin/scans/rejected` and a Rejected scans page in admin; order detail shows the timeline |
-| 12, 13, 15, 16 | ⬜ | E2E covers sign-in only, not book and scan |
+| 13 | ✅ | E2E books, scans pickup and delivery, and checks admin, on its own ports and database |
+| 12, 15, 16 | ⬜ | Code freeze, rehearsal and backup video, release PR: for the team |
 | 14 | 🟡 | Suite passes today; role tests exist for the new endpoints. Repeat at code freeze |
 
 Built outside this plan: admin order and truck views, order cancel and payment confirmation, Japanese PDF documents (#31); map route management (#24).
@@ -99,12 +100,12 @@ Each task: one issue, one branch, failing test first. Hours are budgets for a 10
 
 | # | Lane | Step | What and how | Expected result | Verify |
 |---|---|---|---|---|---|
-| 🟡 1 | A | S01, S02, S05 | Tables: hubs, vehicles, trips, legs, shipments, shipment legs, transitions, scan events, notifications. Seed T1 and T2 both directions and their van loops and stops, driver and vehicle assigned | `GET /api/legs` shows remaining capacity | Migration up and down tests |
+| ✅ 1 | A | S01, S02, S05 | Tables: hubs, vehicles, trips, legs, shipments, shipment legs, transitions, scan events, notifications. Seed T1 and T2 both directions and their van loops and stops, driver and vehicle assigned | `GET /api/legs` shows remaining capacity | Migration up and down tests |
 | ✅ 2 | A | S09 | `POST /api/shipments`: lock legs with `SELECT … FOR UPDATE`, check zone and capacity on truck and van legs, goods rules, fixed price | No overbooking | Two concurrent bookings for the last slot: one success, one 409 |
 | ✅ 3 | A | S10 | Allowed-transition table; log actor, time, location; booking ends at `awaiting_pickup` | Only listed moves happen | Allowed and forbidden transition tests |
 | ✅ 4 | B | S17 | Legs list → form → price and saving → confirm; replace demo data | Browser booking is in the database | Component tests, then by hand |
 | ✅ 5 | C | S20 | `GET /api/driver/shipments` feeds home and detail, truck or van mode | New booking shows on the phone | API role tests, then by hand |
-| 🟡 6 | D | S16, S23 | `/api/admin/legs`, `/api/admin/shipments`: fill rate, empty-leg km, timeline | Booking raises that leg's fill rate | API test |
+| ✅ 6 | D | S16, S23 | `/api/admin/legs`, `/api/admin/shipments`: fill rate, empty-leg km, timeline | Booking raises that leg's fill rate | API test |
 
 ## Hour 5–8: scan, deliver, notify
 
@@ -121,7 +122,7 @@ Each task: one issue, one branch, failing test first. Hours are budgets for a 10
 | # | Lane | What | Expected result |
 |---|---|---|---|
 | ⬜ 12 | All | Code freeze at hour 8, bug fixes only | Stable build |
-| ⬜ 13 | D | Playwright (S25): book, send scans through the API, check admin | Green run; backup if the phone fails |
+| ✅ 13 | D | Playwright (S25): book, send scans through the API, check admin | Green run; backup if the phone fails |
 | 🟡 14 | All | `scripts/test.sh`; every role against every new endpoint (written as each endpoint lands) | All pass |
 | ⬜ 15 | All | Rehearse twice, record a backup video | 5-minute demo |
 | ⬜ 16 | D | PR `develop → main` with `Closes #N` lines, when asked | Release ready for review |
@@ -157,7 +158,7 @@ flowchart LR
 
 Do not store or log audio or transcripts.
 
-A separate browser phone-call booking agent is proposed in #35; it is outside this plan.
+The browser phone-call booking agent (#35) is outside this plan and lives in `phone-agent/`: rules only, checked against a real backend; no language model yet.
 
 ## Environment variables (add to `.env.example` with the code)
 
