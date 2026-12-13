@@ -20,11 +20,11 @@ flowchart LR
   E -.-> G
 ```
 
-## Progress (checked 2026-12-13 on `develop`, 3353e63)
+## Progress (checked 2026-12-13 on `develop`, 2e25fd1)
 
 ✅ done · 🟡 partly done · ⬜ not done. Task numbers below carry the same marks.
 
-All suites pass: backend 291, admin 14, LINE 52, mobile 44, phone agent 39, E2E 4; lint and types clean. Not run: phone camera and location on a device, real LINE push.
+All suites pass: backend 293, admin 14, LINE 52, mobile 47, phone agent 39, E2E 4; lint and types clean. Not run: phone camera and location on a device, real LINE push.
 
 | Task | State | Evidence, and what is left |
 |---|---|---|
@@ -36,7 +36,7 @@ All suites pass: backend 291, admin 14, LINE 52, mobile 44, phone agent 39, E2E 
 | 3 | ✅ | Allowed-transition table with actor, time, location log (#34) |
 | 4 | ✅ | Booking form loads `GET /api/legs` and books; Orders lists the shipper's real shipments. Checked in a browser against a fresh database |
 | 5 | ✅ | `GET /api/driver/shipments` lists the driver's own legs and next scan; driver app home and detail use it |
-| 6 | ✅ | Fill rate and straight-line empty-leg km in the API and the admin Trucks view |
+| 6 | ✅ | Fill rate and road empty-leg km (OSRM, seed stops) in the API and the admin Trucks view |
 | 7 | ✅ | `POST /api/scans` with expired, tampered, replayed, wrong driver, vehicle and state tests (#34) |
 | 8 | ✅ | Parcel QR on the order screen, status and timeline refresh every 5 s. Checked in a browser; not yet scanned by a camera |
 | 9 | 🟡 | Order detail opens the scanner and sends the scan with location; tested with a mocked camera and location, not yet on a phone |
