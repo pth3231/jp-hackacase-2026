@@ -5,6 +5,10 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
+    pdf_font_path: str = str(
+        Path(__file__).resolve().parents[1] / "shipments/fonts/BIZUDGothic-Regular.ttf"
+    )
+    pdf_issuer: str = "Kaeribin"
     model_config = SettingsConfigDict(
         env_file=Path(__file__).resolve().parents[3] / ".env",
         env_file_encoding="utf-8",

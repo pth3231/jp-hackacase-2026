@@ -23,8 +23,10 @@ const pins: Record<string, [number, number]> = {
 export function ShipperHome({
   orders,
   onOpen,
+  book,
 }: {
   orders: Order[] | null;
+  book?: () => void;
   onOpen: (o: Order) => void;
 }) {
   const [snap, setSnap] = useState<Snap>("half");
@@ -74,6 +76,14 @@ export function ShipperHome({
                   {orders ? `${shown.length.toString()} shown` : "Loading"}
                 </span>
               </div>
+              {book && (
+                <button
+                  className="w-full rounded-xl bg-primary p-3 font-bold text-on-primary"
+                  onClick={book}
+                >
+                  Book transport
+                </button>
+              )}
               <SearchInput
                 label="Search orders"
                 placeholder="Search by ref or place"

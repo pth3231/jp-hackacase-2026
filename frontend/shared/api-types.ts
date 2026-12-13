@@ -38,6 +38,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin Orders */
+        get: operations["admin_orders_api_admin_orders_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/orders/{oid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin Detail */
+        get: operations["admin_detail_api_admin_orders__oid__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/orders/{oid}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel */
+        post: operations["cancel_api_admin_orders__oid__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/orders/{oid}/confirm-payment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm */
+        post: operations["confirm_api_admin_orders__oid__confirm_payment_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/orders/{oid}/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Documents */
+        get: operations["documents_api_admin_orders__oid__documents_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/orders/{oid}/documents/{doc_id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Document Pdf */
+        get: operations["document_pdf_api_admin_orders__oid__documents__doc_id__pdf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/scans/rejected": {
         parameters: {
             query?: never;
@@ -64,6 +166,23 @@ export interface paths {
         };
         /** Admin Shipments */
         get: operations["admin_shipments_api_admin_shipments_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/trucks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Trucks */
+        get: operations["trucks_api_admin_trucks_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -385,6 +504,8 @@ export interface components {
              * Format: date-time
              */
             arrives_at: string;
+            /** Available */
+            available: boolean;
             /** Capacity */
             capacity: components["schemas"]["ZoneCapacity"][];
             /**
@@ -415,6 +536,50 @@ export interface components {
             trip_id: string;
             /** Truck Route */
             truck_route: string;
+            /** Vehicle */
+            vehicle: string;
+            /** Vehicle Kind */
+            vehicle_kind: string;
+        };
+        /** AdminOrder */
+        AdminOrder: {
+            /** Address */
+            address: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Description */
+            description: string;
+            /** Documents */
+            documents: components["schemas"]["DocumentOut"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Payment Method */
+            payment_method: string;
+            /** Payment Status */
+            payment_status: string;
+            /** Price Yen */
+            price_yen: number;
+            /** Quantity */
+            quantity: number;
+            /** Ref */
+            ref: string;
+            shipment: components["schemas"]["ShipmentDetailOut"];
+            /** Shipper */
+            shipper: string;
+            /** Status */
+            status: string;
+            /** Vehicles */
+            vehicles: string[];
+            /** Volume M3 */
+            volume_m3: number;
+            /** Weight Kg */
+            weight_kg: number;
         };
         /** AuthMetrics */
         AuthMetrics: {
@@ -441,6 +606,20 @@ export interface components {
         };
         /** BookingIn */
         BookingIn: {
+            /**
+             * Address
+             * @default
+             */
+            address: string;
+            /** Business Name */
+            business_name: string;
+            /**
+             * Confirm Duplicate
+             * @default false
+             */
+            confirm_duplicate: boolean;
+            /** Description */
+            description: string;
             /** Destination Hub */
             destination_hub: string;
             /** First Mile */
@@ -455,6 +634,11 @@ export interface components {
             no_hazardous_goods: true;
             /** Origin Hub */
             origin_hub: string;
+            /**
+             * Payment Method
+             * @enum {string}
+             */
+            payment_method: "cash" | "card" | "bank_transfer";
             /** Quantity */
             quantity: number;
             reservation: components["schemas"]["Reservation"];
@@ -465,6 +649,10 @@ export interface components {
              * Format: uuid
              */
             trip_id: string;
+            /** Volume M3 */
+            volume_m3: number;
+            /** Weight Kg */
+            weight_kg: number;
         };
         /**
          * Custody
@@ -483,6 +671,20 @@ export interface components {
          * @enum {string}
          */
         Direction: "outbound" | "return";
+        /** DocumentOut */
+        DocumentOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Number */
+            number: string;
+            /** Status */
+            status: string;
+        };
         /** DriverShipmentOut */
         DriverShipmentOut: {
             /**
@@ -562,6 +764,8 @@ export interface components {
              * Format: date-time
              */
             arrives_at: string;
+            /** Available */
+            available: boolean;
             /** Capacity */
             capacity: components["schemas"]["ZoneCapacity"][];
             /**
@@ -588,6 +792,10 @@ export interface components {
             trip_id: string;
             /** Truck Route */
             truck_route: string;
+            /** Vehicle */
+            vehicle: string;
+            /** Vehicle Kind */
+            vehicle_kind: string;
         };
         /** Location */
         Location: {
@@ -595,6 +803,19 @@ export interface components {
             lat: number;
             /** Lng */
             lng: number;
+        };
+        /** Manifest */
+        Manifest: {
+            /** Code */
+            code: string;
+            /** Kind */
+            kind: string;
+            /** Legs */
+            legs: components["schemas"]["AdminLegOut"][];
+            /** Orders */
+            orders: components["schemas"]["AdminOrder"][];
+            /** Status */
+            status: string;
         };
         /** NotificationOut */
         NotificationOut: {
@@ -612,6 +833,13 @@ export interface components {
             message: string;
             /** Shipment Id */
             shipment_id: string | null;
+        };
+        /** Page */
+        Page: {
+            /** Items */
+            items: components["schemas"]["AdminOrder"][];
+            /** Total */
+            total: number;
         };
         /** PriceIn */
         PriceIn: {
@@ -634,6 +862,10 @@ export interface components {
              * Format: uuid
              */
             trip_id: string;
+            /** Volume M3 */
+            volume_m3: number;
+            /** Weight Kg */
+            weight_kg: number;
         };
         /** PriceOut */
         PriceOut: {
@@ -751,6 +983,11 @@ export interface components {
             /** Legs */
             legs: components["schemas"]["ShipmentLegOut"][];
             /**
+             * Order Id
+             * Format: uuid
+             */
+            order_id: string;
+            /**
              * Pickup At
              * Format: date-time
              */
@@ -774,12 +1011,29 @@ export interface components {
         };
         /** ShipmentLegOut */
         ShipmentLegOut: {
+            /**
+             * Arrives At
+             * Format: date-time
+             */
+            arrives_at: string;
             custody: components["schemas"]["Custody"];
+            /**
+             * Departs At
+             * Format: date-time
+             */
+            departs_at: string;
             /** From Name */
             from_name: string;
             kind: components["schemas"]["LegKind"];
             /** To Name */
             to_name: string;
+            /**
+             * Trip Id
+             * Format: uuid
+             */
+            trip_id: string;
+            /** Vehicle */
+            vehicle: string;
         };
         /** ShipmentOut */
         ShipmentOut: {
@@ -796,6 +1050,11 @@ export interface components {
             id: string;
             /** Legs */
             legs: components["schemas"]["ShipmentLegOut"][];
+            /**
+             * Order Id
+             * Format: uuid
+             */
+            order_id: string;
             /**
              * Pickup At
              * Format: date-time
@@ -1037,6 +1296,209 @@ export interface operations {
             };
         };
     };
+    admin_orders_api_admin_orders_get: {
+        parameters: {
+            query?: {
+                q?: string;
+                state?: string;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                kaeribin_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_detail_api_admin_orders__oid__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                oid: string;
+            };
+            cookie?: {
+                kaeribin_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminOrder"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_api_admin_orders__oid__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                oid: string;
+            };
+            cookie?: {
+                kaeribin_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminOrder"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_api_admin_orders__oid__confirm_payment_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                oid: string;
+            };
+            cookie?: {
+                kaeribin_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminOrder"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    documents_api_admin_orders__oid__documents_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                oid: string;
+            };
+            cookie?: {
+                kaeribin_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    document_pdf_api_admin_orders__oid__documents__doc_id__pdf_get: {
+        parameters: {
+            query?: {
+                download?: boolean;
+            };
+            header?: never;
+            path: {
+                oid: string;
+                doc_id: string;
+            };
+            cookie?: {
+                kaeribin_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     admin_rejected_scans_api_admin_scans_rejected_get: {
         parameters: {
             query?: never;
@@ -1086,6 +1548,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ShipmentDetailOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trucks_api_admin_trucks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                kaeribin_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Manifest"][];
                 };
             };
             /** @description Validation Error */
@@ -1582,7 +2075,10 @@ export interface operations {
     book_shipment_api_shipments_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                "idempotency-key": string;
+                "if-price-yen"?: number | null;
+            };
             path?: never;
             cookie?: {
                 kaeribin_session?: string | null;

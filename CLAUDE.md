@@ -85,3 +85,10 @@ Expo SDK changes often: before touching Expo/RN APIs read `frontend/mobile/AGENT
 - Shippers: LINE Login, verify the LIFF ID token on the server. Drivers: accounts provisioned by their carrier, tied to that carrier's vehicles.
 - APPI: minimise personal data, encrypt sensitive fields, never put personal data in logs or QR codes. Blobs only via short-lived presigned URLs (ADR `docs/adr/0001-blob-storage.md`).
 - Never commit `.env`; add new variables to `.env.example` in the same change.
+
+### Order dispatch
+Booking uses app/shipments and app/models/dispatch.py. Revision 0005 adds the
+network and order tables. On a fresh disposable demo target only, run
+`cd backend && uv run python -m scripts.seed_dispatch` after migration.
+PDF_FONT_PATH overrides the bundled Japanese TTF and PDF_ISSUER sets the issuer
+for new document snapshots. See backend/README.md for demo limitations.

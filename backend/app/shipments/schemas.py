@@ -1,4 +1,4 @@
-"""Request and response types agreed for the demo. Endpoints are stubs until each task lands."""
+"""Shared shipment and order contracts."""
 
 import uuid
 from datetime import datetime
@@ -97,6 +97,10 @@ class ZoneCapacity(Out):
 
 
 class LegOut(Out):
+    vehicle: str
+    vehicle_kind: str
+    available: bool
+
     id: uuid.UUID
     trip_id: uuid.UUID
     truck_route: str
@@ -128,6 +132,10 @@ class Van(In):
 
 
 class PriceIn(In):
+    # Total cargo measurements, rounded up to grams and litres for allocation.
+    weight_kg: float = Field(gt=0, le=100000, allow_inf_nan=False)
+    volume_m3: float = Field(gt=0, le=1000, allow_inf_nan=False)
+
     trip_id: uuid.UUID
     origin_hub: str = Field(min_length=1, max_length=20)
     destination_hub: str = Field(min_length=1, max_length=20)
@@ -146,6 +154,12 @@ class PriceIn(In):
 
 
 class BookingIn(PriceIn):
+    payment_method: Literal["cash", "card", "bank_transfer"]
+    description: str = Field(min_length=1, max_length=100, pattern=r"\S")
+    business_name: str = Field(min_length=1, max_length=80, pattern=r"\S")
+    address: str = Field(default="", max_length=120)
+    confirm_duplicate: bool = False
+
     no_hazardous_goods: Literal[True]  # the shipper's declaration
 
 
@@ -156,6 +170,10 @@ class PriceOut(Out):
 
 
 class ShipmentLegOut(Out):
+    vehicle: str
+    trip_id: uuid.UUID
+    departs_at: datetime
+    arrives_at: datetime
     kind: LegKind
     from_name: str
     to_name: str
@@ -177,6 +195,8 @@ class ShipmentCore(Out):
 
 
 class ShipmentOut(ShipmentCore):
+    order_id: uuid.UUID
+
     price_yen: int
     saving_yen: int
 
@@ -226,3 +246,42 @@ class NotificationOut(Out):
     shipment_id: uuid.UUID | None
     message: str
     created_at: datetime
+
+
+class DocumentOut(Out):
+    id: uuid.UUID
+    kind: str
+    number: str
+    status: str
+
+
+class AdminOrder(Out):
+    id: uuid.UUID
+    ref: str
+    shipper: str
+    address: str
+    created_at: datetime
+    description: str
+    quantity: int
+    weight_kg: float
+    volume_m3: float
+    payment_method: str
+    payment_status: str
+    status: str
+    price_yen: int
+    shipment: ShipmentDetailOut
+    vehicles: list[str]
+    documents: list[DocumentOut]
+
+
+class Page(Out):
+    items: list[AdminOrder]
+    total: int
+
+
+class Manifest(Out):
+    code: str
+    kind: str
+    status: str
+    legs: list[AdminLegOut]
+    orders: list[AdminOrder]

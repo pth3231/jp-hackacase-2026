@@ -1,6 +1,7 @@
 import { useEffect, useState, type SyntheticEvent } from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Link, Navigate, Route, Routes } from "react-router-dom";
 
+import { Dispatch } from "./Dispatch";
 import type { components } from "../../shared/api-types";
 
 export type Role = "ops_viewer" | "ops_manager" | "super_admin";
@@ -53,6 +54,9 @@ function Dashboard({ token }: { token: string }) {
   return (
     <main>
       <h1>Dashboard</h1>
+      <Link className="text-primary-text underline" to="/orders">
+        Orders and trucks
+      </Link>
       <p>Sign-ins, last 24 h</p>
       {text !== null && <p>{text}</p>}
       {failed && <p role="alert">Could not load sign-in numbers.</p>}
@@ -118,6 +122,10 @@ export function App({
       <Route
         path="/dashboard"
         element={session ? <Dashboard token={session.token} /> : <Navigate to="/login" replace />}
+      />
+      <Route
+        path="/orders"
+        element={session ? <Dispatch session={session} /> : <Navigate to="/login" replace />}
       />
       <Route path="*" element={<Navigate to="/login" replace />} />
     </Routes>

@@ -5,6 +5,7 @@ import { orders, type Order } from "./demo-data";
 import { AuthGate } from "./screens/AuthGate";
 import { DeliveryDetail } from "./screens/DeliveryDetail";
 import { Kit } from "./screens/Kit";
+import { Booking } from "./Booking";
 import { ShipperHome } from "./screens/ShipperHome";
 import { Tracking } from "./screens/Tracking";
 import { Package, Route, User, Wallet } from "./ui/icons";
@@ -54,10 +55,22 @@ export function App() {
 }
 
 export function Home({ user, onSignOut }: { user: Account; onSignOut: () => void }) {
+  const [booking, setBooking] = useState(false);
   const [tab, setTab] = useState("orders");
   const [view, setView] = useState<View>({ name: "list" });
   const { toast, show } = useToast();
 
+  if (booking)
+    return (
+      <Shell>
+        <Booking
+          name={user.display_name}
+          close={() => {
+            setBooking(false);
+          }}
+        />
+      </Shell>
+    );
   if (window.location.hash === "#kit")
     return (
       <Shell>
@@ -93,6 +106,9 @@ export function Home({ user, onSignOut }: { user: Account; onSignOut: () => void
     if (tab === "orders" || tab === "route")
       return (
         <ShipperHome
+          book={() => {
+            setBooking(true);
+          }}
           orders={orders}
           onOpen={(o) => {
             setTab("orders");
