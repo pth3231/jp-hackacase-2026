@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ArrowLeft, Clock, Ruler, Thermometer } from "lucide-react-native";
 
 import { postScan, type Order } from "./api";
+import { whereAmI } from "./location";
 import { ScanScreen } from "./ScanScreen";
 import { color, size, space, type, weight } from "./theme";
 import { Avatar, Button, Card, IconButton, StatStrip, StatusPill, TopBar } from "./ui";
@@ -34,10 +35,12 @@ export function DetailScreen({
 
   const verify = async (qr: string) => {
     if (!nextStep || !nextVehicle) return { ok: false as const, reason: "wrong_state" };
+    const location = await whereAmI();
     const result = await postScan(apiUrl, token, {
       token: qr,
       step: nextStep,
       vehicle: nextVehicle,
+      ...(location && { location }),
     });
     if (result.ok) {
       setScanning(false);

@@ -23,6 +23,16 @@ jest.mock("expo-camera", () => {
   };
 });
 
+// expo-location is a native boundary too.
+let mockLocationAllowed = true;
+jest.mock("expo-location", () => ({
+  Accuracy: { Balanced: 3 },
+  requestForegroundPermissionsAsync: () =>
+    Promise.resolve({ status: mockLocationAllowed ? "granted" : "denied" }),
+  getCurrentPositionAsync: () =>
+    Promise.resolve({ coords: { latitude: 35.645, longitude: 139.826 } }),
+}));
+
 const fetchMock = jest.fn();
 beforeEach(() => {
   fetchMock.mockReset();
@@ -317,7 +327,20 @@ describe("signed in (same shell as the web app)", () => {
     expect(screen.queryByTestId("camera")).toBeNull();
     expect(screen.getByRole("status")).toHaveTextContent("Scan accepted");
     expect(lastUrl()).toBe("http://api.test/api/scans");
+    expect(lastBody()).toEqual({
+      token: "tok.sig",
+      step: "pickup",
+      vehicle: "T-001",
+      location: { lat: 35.645, lng: 139.826 },
+    });
+  });
+
+  test("a driver who refuses location can still scan", async () => {
+    mockLocationAllowed = false;
+    await openAndScan(() => reply(200, { status: "picked_up" }));
+    expect(await screen.findByRole("button", { name: "Scan to deliver" })).toBeTruthy();
     expect(lastBody()).toEqual({ token: "tok.sig", step: "pickup", vehicle: "T-001" });
+    mockLocationAllowed = true;
   });
 
   test("a rejected scan shows the server's reason", async () => {

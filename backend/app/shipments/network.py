@@ -7,7 +7,8 @@ from sqlalchemy.orm import Session
 
 from app.domain.capacity import Capacity, OverbookingError, reserve
 from app.domain.dispatch import quote
-from app.models.dispatch import Allocation, Item, Leg, Shipment, Trip, Vehicle
+from app.domain.geo import distance_km
+from app.models.dispatch import Allocation, Hub, Item, Leg, Shipment, Trip, Vehicle
 from app.shipments.schemas import (
     AdminLegOut,
     Direction,
@@ -70,6 +71,14 @@ def operational(s: Session, leg: Leg, now: datetime) -> bool:
     )
 
 
+def empty_km(s: Session, leg: Leg, rate: float) -> float:
+    """The distance driven with nothing on board: the whole leg when nothing is booked on it."""
+    if rate > 0:
+        return 0
+    a, b = s.get_one(Hub, leg.from_hub), s.get_one(Hub, leg.to_hub)
+    return round(distance_km(a.lat, a.lng, b.lat, b.lng), 1)
+
+
 def listing(s: Session, now: datetime) -> list[AdminLegOut]:
     result = []
     for leg in s.scalars(select(Leg).order_by(Leg.departs_at, Leg.id)):
@@ -98,7 +107,7 @@ def listing(s: Session, now: datetime) -> list[AdminLegOut]:
                     )
                 ],
                 fill_rate=fill(leg, c),
-                empty_km=0,
+                empty_km=empty_km(s, leg, fill(leg, c)),
             )
         )
     return result

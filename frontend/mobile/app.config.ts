@@ -11,6 +11,10 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     plugins: [
       ...(config.plugins ?? []),
       [
+        "expo-location",
+        { locationWhenInUsePermission: "kaeribin records where each handover scan happens." },
+      ],
+      [
         "react-native-maps",
         {
           ...(androidGoogleMapsApiKey ? { androidGoogleMapsApiKey } : {}),
