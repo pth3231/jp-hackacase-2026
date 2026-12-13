@@ -46,6 +46,8 @@ class QrCodec:
             shipment_id = uuid.UUID(sid)
         except (jwt.InvalidTokenError, KeyError, ValueError) as e:
             raise QrError("invalid_token") from e
-        if not nbf <= now.timestamp() < exp:
+        if now.timestamp() < nbf:
+            raise QrError("not_yet_valid")
+        if now.timestamp() >= exp:
             raise QrError("expired_token")
         return shipment_id

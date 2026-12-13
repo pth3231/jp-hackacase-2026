@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { FlatList, Modal, Platform, StyleSheet, Text, TextInput, View } from "react-native";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -6,12 +6,13 @@ import { CalendarDays, ChevronDown, ChevronUp, MapPin, Package, Route } from "lu
 
 import {
   defaultRouteDateRange,
-  demoRoutes,
   filterRoutes,
+  toManagedRoute,
   type ManagedRoute,
   type ManagedRouteStatus,
   type RouteDateRange,
 } from "./route-management";
+import { fetchTrips } from "./api";
 import { color, radius, shadow, size, space, tabular, type, weight } from "./theme";
 import { Button, ChipRow, EmptyState, FilterChip, PressableScale, TopBar } from "./ui";
 
@@ -111,7 +112,22 @@ function RouteCard({
   );
 }
 
-export function RouteManagementScreen() {
+/** `source` is the signed-in driver; without one (another role) there is no history. */
+export function RouteManagementScreen({ source }: { source?: { apiUrl: string; token: string } }) {
+  const apiUrl = source?.apiUrl;
+  const token = source?.token;
+  const [history, setHistory] = useState<ManagedRoute[]>([]);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (apiUrl === undefined || token === undefined) return;
+    fetchTrips(apiUrl, token, 30)
+      .then((trips) => {
+        setHistory(trips.map((trip) => toManagedRoute(trip)));
+      })
+      .catch(() => {
+        setFailed(true);
+      });
+  }, [apiUrl, token]);
   const insets = useSafeAreaInsets();
   const [status, setStatus] = useState<ManagedRouteStatus>("open");
   const [range, setRange] = useState<RouteDateRange>(() => defaultRouteDateRange());
@@ -123,8 +139,8 @@ export function RouteManagementScreen() {
     !Number.isFinite(dateFromValue(range.to).getTime());
   const invalidRange = range.from > range.to;
   const routes = useMemo(
-    () => (invalidDate || invalidRange ? [] : filterRoutes(demoRoutes, status, range)),
-    [invalidDate, invalidRange, range, status],
+    () => (invalidDate || invalidRange ? [] : filterRoutes(history, status, range)),
+    [history, invalidDate, invalidRange, range, status],
   );
   const rangeError = invalidRange
     ? "Start date must be on or before end date."
@@ -227,7 +243,11 @@ export function RouteManagementScreen() {
             <EmptyState
               icon={Route}
               title="No routes found"
-              body="Choose another status or widen the date range."
+              body={
+                failed
+                  ? "Your routes could not be loaded. Reopen this tab to try again."
+                  : "Choose another status or widen the date range."
+              }
             />
           }
           renderItem={({ item }) => (

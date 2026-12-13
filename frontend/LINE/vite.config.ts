@@ -14,6 +14,8 @@ export default defineConfig(({ mode }) => {
     test: {
       environment: "jsdom",
       globals: true,
+      // Tests never load Google, whatever .env.local holds.
+      env: { VITE_GOOGLE_MAPS_API_KEY: "" },
       setupFiles: ["./src/test-setup.ts"],
       include: ["src/**/*.test.{ts,tsx}"],
       coverage: {

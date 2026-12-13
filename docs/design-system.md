@@ -28,4 +28,4 @@ Button (primary / secondary / ghost / danger, md / lg, loading, disabled), IconB
 
 ## Known gaps
 
-The web map remains a non-interactive placeholder; native mobile Orders uses Google Maps with Google Routes road-following geometry. Google Maps SDK keys are supplied through local Expo build environment variables, while the server-only Google Routes key is configured separately. Do not fetch volunteer OpenStreetMap tiles or persist Google route content. Route history currently uses clearly labeled synthetic demo data. Dropdown menus (the chip is only the trigger) and a dark theme are not built.
+The web map uses the Google Maps JavaScript API when `VITE_GOOGLE_MAPS_API_KEY` is set and a drawn placeholder otherwise. Road geometry comes from the server's Google Routes call; the server key never reaches a browser, and route content is not stored. Native mobile Orders uses Google Maps with SDK keys from local Expo build variables, and its map line is still the fixed Okutama demo route. Do not fetch volunteer OpenStreetMap tiles. Dropdown menus (the chip is only the trigger) and a dark theme are not built.

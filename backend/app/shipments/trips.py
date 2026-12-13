@@ -7,9 +7,10 @@ from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.domain.geo import leg_km
 from app.domain.schedule import plan
 from app.models import User
-from app.models.dispatch import Hub, Leg, Trip, Vehicle
+from app.models.dispatch import Allocation, Hub, Leg, Order, Shipment, Trip, Vehicle
 from app.shipments import network
 from app.shipments.schemas import Direction, DriverTripOut, DriverVehicleOut, TripIn, TripLegOut
 
@@ -27,15 +28,36 @@ def vehicles(s: Session, driver: User) -> list[DriverVehicleOut]:
     return [DriverVehicleOut.model_validate(v) for v in rows]
 
 
-def _out(t: Trip, names: dict[str, str]) -> DriverTripOut:
+def _out(s: Session, trips: list[Trip]) -> list[DriverTripOut]:
+    hubs = {h.code: h for h in s.scalars(select(Hub))}
+    refs: dict[object, set[str]] = {}
+    for trip_id, ref in s.execute(
+        select(Leg.trip_id, Order.ref)
+        .join(Allocation, Allocation.leg_id == Leg.id)
+        .join(Shipment, Shipment.id == Allocation.shipment_id)
+        .join(Order, Order.id == Shipment.order_id)
+        .where(Leg.trip_id.in_([t.id for t in trips]))
+    ):
+        refs.setdefault(trip_id, set()).add(ref)
+
+    def km(x: Leg) -> float:
+        a, b = hubs[x.from_hub], hubs[x.to_hub]
+        return leg_km(a.code, b.code, (a.lat, a.lng), (b.lat, b.lng))
+
+    return [_one(t, hubs, sum(km(x) for x in t.legs), sorted(refs.get(t.id, ()))) for t in trips]
+
+
+def _one(t: Trip, hubs: dict[str, Hub], km: float, orders: list[str]) -> DriverTripOut:
     return DriverTripOut(
         id=t.id,
         vehicle=t.vehicle.code,
         direction=Direction(t.direction),
+        km=round(km, 1),
+        orders=orders,
         legs=[
             TripLegOut(
-                from_name=names[x.from_hub],
-                to_name=names[x.to_hub],
+                from_name=hubs[x.from_hub].name,
+                to_name=hubs[x.to_hub].name,
                 departs_at=x.departs_at,
                 arrives_at=x.arrives_at,
             )
@@ -44,18 +66,19 @@ def _out(t: Trip, names: dict[str, str]) -> DriverTripOut:
     )
 
 
-def upcoming(s: Session, driver: User, now: datetime) -> list[DriverTripOut]:
+def listing(s: Session, driver: User, now: datetime, days_back: int = 0) -> list[DriverTripOut]:
+    """Routes not yet finished, plus those that ended in the last `days_back` days."""
     rows = s.scalars(
         select(Trip)
         .join(Leg)
         .where(Trip.driver_id == driver.id)
         .group_by(Trip.id)
-        .having(func.max(Leg.arrives_at) >= now)
+        .having(func.max(Leg.arrives_at) >= now - timedelta(days=days_back))
         .order_by(func.min(Leg.departs_at))
-        .limit(50)
+        # shortcut: no paging; add it once a driver can hold more than this.
+        .limit(200)
     )
-    names = {h.code: h.name for h in s.scalars(select(Hub))}
-    return [_out(t, names) for t in rows]
+    return _out(s, list(rows))
 
 
 def declare(s: Session, driver: User, body: TripIn, now: datetime) -> DriverTripOut:
@@ -95,4 +118,4 @@ def declare(s: Session, driver: User, body: TripIn, now: datetime) -> DriverTrip
     )
     s.add(trip)
     s.flush()
-    return _out(trip, {code: h.name for code, h in hubs.items()})
+    return _out(s, [trip])[0]

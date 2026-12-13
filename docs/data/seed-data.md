@@ -46,3 +46,7 @@ Urban outbound legs 55–75% full, rural return legs 10–30% full (mirrors Exh.
 ## Economics shown in admin
 
 Route-day revenue/cost per area type from Exh. 1 (case estimate applied to Tokyo), so the "rural route loss" headline uses real case numbers.
+
+## Wider network (synthetic seed only)
+
+`scripts/seed_synthetic.py` also lays long routes with one truck each: T11 平和島 – 沼津 – 静岡 – 浜松 – 名古屋, T12 立川 – 甲府 – 松本 – 長野, T13 大宮 – 郡山 – 福島 – 仙台, T14 千葉 – 土浦 – 水戸 – いわき, with van loops at 名古屋 and 仙台. Running the script again adds whatever hubs and routes are missing and carries each timetable forward to five days ahead.

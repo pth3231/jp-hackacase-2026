@@ -45,7 +45,7 @@ function RouteTab({ apiUrl, token }: { apiUrl: string; token: string }) {
   if (!mine)
     return (
       <View style={styles.fill}>
-        <RouteManagementScreen />
+        <RouteManagementScreen source={{ apiUrl, token }} />
         <View style={styles.fab}>
           <Button label="My routes" full={false} onPress={() => setMine(true)} />
         </View>

@@ -8,6 +8,7 @@ from sqlalchemy import select, text, update
 
 from app.domain.roles import Role
 from app.models import User
+from app.models.dispatch import Leg as LegRow
 from app.models.dispatch import Vehicle
 from scripts.seed_dispatch import seed
 from tests.api.conftest import Env, bearer
@@ -138,3 +139,53 @@ async def test_a_vehicle_cannot_be_on_two_routes_at_once(env: Env) -> None:
     with env.sessions() as s:
         assert s.scalar(text("select count(*) from trips where direction='return'")) is not None
         assert s.scalar(select(Vehicle.carrier).where(Vehicle.code == "T-001"))
+
+
+async def test_history_keeps_finished_routes_with_distance_and_orders(env: Env) -> None:
+    auth = await driver(env)
+    made: Trip = (await env.client.post("/api/driver/trips", headers=auth, json=body(env))).json()
+    booked = await env.client.post(
+        "/api/shipments",
+        headers=bearer((await env.make_user(Role.shipper))[1]) | {"Idempotency-Key": "h-1"},
+        json={
+            "trip_id": made["id"],
+            "origin_hub": "H-OKU",
+            "destination_hub": "H-OTA",
+            "first_mile": {"mode": "self_drop"},
+            "last_mile": {"mode": "hub_pickup"},
+            "size": "S",
+            "quantity": 1,
+            "weight_kg": 1,
+            "volume_m3": 0.01,
+            "temp_zone": "ambient",
+            "goods": "general",
+            "reservation": "standard",
+            "payment_method": "cash",
+            "description": "りんご",
+            "business_name": "東京農園",
+            "no_hazardous_goods": True,
+        },
+    )
+    assert booked.status_code == 201, booked.text
+
+    async def listed(query: str = "") -> list[dict[str, object]]:
+        res = await env.client.get("/api/driver/trips" + query, headers=auth)
+        assert res.status_code == 200, res.text
+        rows: list[dict[str, object]] = res.json()
+        return rows
+
+    [mine] = await listed()
+    km = mine["km"]
+    assert isinstance(km, float) and km > 30  # Okutama to Heiwajima
+    assert mine["orders"] == [booked.json()["ref"]]
+
+    with env.sessions.begin() as s:
+        for leg in s.scalars(select(LegRow).where(LegRow.trip_id == made["id"])):
+            leg.departs_at -= timedelta(days=10)
+            leg.arrives_at -= timedelta(days=10)
+    assert await listed() == []
+    assert await listed("?days_back=5") == []
+    assert [t["id"] for t in await listed("?days_back=30")] == [made["id"]]
+    assert (
+        await env.client.get("/api/driver/trips?days_back=400", headers=auth)
+    ).status_code == 422

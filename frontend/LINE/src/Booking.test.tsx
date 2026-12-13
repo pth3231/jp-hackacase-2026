@@ -26,7 +26,7 @@ it("shows booking with payment options", async () => {
   vi.unstubAllGlobals();
 });
 
-it("quotes and retries a confirmed repeat order with the same key", async () => {
+it("books in one tap and retries a confirmed repeat order with the same key", async () => {
   const option = {
     trip_id: "trip",
     origin_hub: "A",
@@ -117,10 +117,13 @@ it("quotes and retries a confirmed repeat order with the same key", async () => 
   // Every leg is shown with its time, the van's included.
   expect(await screen.findByRole("radio", { name: /12\/31 15:00.*豊洲/ })).toBeChecked();
   fireEvent.click(screen.getByRole("checkbox"));
-  fireEvent.click(screen.getByText("Check price and availability"));
-  fireEvent.click(await screen.findByText("Confirm booking"));
+  // The route already shows its price: one tap books it.
+  fireEvent.click(screen.getByRole("button", { name: "Book · ¥800" }));
   fireEvent.click(await screen.findByText("Confirm repeat order"));
-  expect(await screen.findByText(/Booked KB-71/)).toBeVisible();
+  // Booked: the form gives way to that shipment's QR code by itself.
+  await vi.waitFor(() => {
+    expect(screen.queryByText("Book transport", { selector: "h1" })).toBeNull();
+  });
   expect(keys).toHaveLength(2);
   expect(fares).toEqual(["800", "800"]);
   expect(keys[0]).toBeTruthy();
@@ -131,8 +134,5 @@ it("quotes and retries a confirmed repeat order with the same key", async () => 
     first_mile: option.first_mile,
     temp_zone: "chilled",
   });
-  // The way to the QR code is right there; it leaves the form for that shipment.
-  fireEvent.click(screen.getByRole("button", { name: "Show QR code" }));
-  expect(screen.queryByText("Book transport", { selector: "h1" })).toBeNull();
   vi.unstubAllGlobals();
 });

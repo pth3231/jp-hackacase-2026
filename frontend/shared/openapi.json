@@ -573,11 +573,22 @@
             "title": "Id",
             "type": "string"
           },
+          "km": {
+            "title": "Km",
+            "type": "number"
+          },
           "legs": {
             "items": {
               "$ref": "#/components/schemas/TripLegOut"
             },
             "title": "Legs",
+            "type": "array"
+          },
+          "orders": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Orders",
             "type": "array"
           },
           "vehicle": {
@@ -589,7 +600,9 @@
           "id",
           "vehicle",
           "direction",
-          "legs"
+          "legs",
+          "km",
+          "orders"
         ],
         "title": "DriverTripOut",
         "type": "object"
@@ -1299,6 +1312,29 @@
         "title": "RouteOption",
         "type": "object"
       },
+      "RouteStopOut": {
+        "properties": {
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lng": {
+            "title": "Lng",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "lat",
+          "lng"
+        ],
+        "title": "RouteStopOut",
+        "type": "object"
+      },
       "ScanIn": {
         "additionalProperties": false,
         "properties": {
@@ -1681,6 +1717,58 @@
           "saving_yen"
         ],
         "title": "ShipmentOut",
+        "type": "object"
+      },
+      "ShipmentRouteOut": {
+        "properties": {
+          "distance_meters": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance Meters"
+          },
+          "duration": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration"
+          },
+          "encoded_polyline": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Encoded Polyline"
+          },
+          "stops": {
+            "items": {
+              "$ref": "#/components/schemas/RouteStopOut"
+            },
+            "title": "Stops",
+            "type": "array"
+          }
+        },
+        "required": [
+          "stops",
+          "encoded_polyline",
+          "distance_meters",
+          "duration"
+        ],
+        "title": "ShipmentRouteOut",
         "type": "object"
       },
       "ShipmentStatus": {
@@ -3390,6 +3478,18 @@
         "operationId": "list_driver_trips_api_driver_trips_get",
         "parameters": [
           {
+            "in": "query",
+            "name": "days_back",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 90,
+              "minimum": 0,
+              "title": "Days Back",
+              "type": "integer"
+            }
+          },
+          {
             "in": "cookie",
             "name": "kaeribin_session",
             "required": false,
@@ -4195,6 +4295,70 @@
           }
         ],
         "summary": "Get Shipment",
+        "tags": [
+          "shipments"
+        ]
+      }
+    },
+    "/api/shipments/{shipment_id}/route": {
+      "get": {
+        "operationId": "get_shipment_route_api_shipments__shipment_id__route_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "shipment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Shipment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "kaeribin_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kaeribin Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShipmentRouteOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Shipment Route",
         "tags": [
           "shipments"
         ]

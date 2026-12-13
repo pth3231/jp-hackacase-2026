@@ -1,17 +1,16 @@
 import { useState } from "react";
 
-import type { Order } from "../shipments";
+import { routeSummary, shortClock, useRoute, type Order } from "../shipments";
 import { Avatar } from "../ui/Avatar";
 import { BottomSheet, type Snap } from "../ui/BottomSheet";
-import { ChipRow, DropdownChip, FilterButton, FilterChip } from "../ui/Chip";
+import { ChipRow, FilterChip } from "../ui/Chip";
 import { SearchInput } from "../ui/fields";
-import { Bell, Package, Truck } from "../ui/icons";
-import { IconButton } from "../ui/Button";
+import { MapPin, Package, Route, Truck } from "../ui/icons";
 import { ListRow } from "../ui/ListRow";
-import { MapCanvas, MapMarker } from "../ui/map";
+import { MapMarker } from "../ui/map";
+import { RouteMap } from "../ui/RouteMap";
 import { EmptyState, SkeletonRow } from "../ui/states";
 import { statusLabel, statusTone } from "../ui/StatusPill";
-import { TopBar } from "../ui/TopBar";
 
 // Stylised map: positions are decoration, not geography.
 const pins: [number, number][] = [
@@ -40,10 +39,13 @@ export function ShipperHome({
       (!onlyActive || o.status !== "delivered") &&
       `${o.ref} ${o.from} ${o.to}`.toLowerCase().includes(q.trim().toLowerCase()),
   );
+  const active = (orders ?? []).filter((o) => o.status !== "delivered").length;
+  const first = shown.find((o) => o.status !== "delivered") ?? shown[0];
+  const route = useRoute(first?.id);
 
   return (
     <>
-      <MapCanvas>
+      <RouteMap route={route}>
         {(orders ?? []).map((o, i) => {
           const [x, y] = pins[i] ?? [200, 400];
           return (
@@ -57,15 +59,19 @@ export function ShipperHome({
             />
           );
         })}
-      </MapCanvas>
-      <TopBar
-        title="Today"
-        trailing={
-          <IconButton label="Notifications">
-            <Bell size={22} strokeWidth={1.75} />
-          </IconButton>
-        }
-      />
+      </RouteMap>
+      {/* The same floating card as the driver app's Orders screen. */}
+      <header className="pointer-events-none absolute inset-x-0 top-0 z-bar px-3 pt-[calc(env(safe-area-inset-top)+var(--spacing-inset))]">
+        <div className="pointer-events-auto inline-flex items-center gap-3 rounded-lg bg-surface px-3 py-2 shadow-float">
+          <span className="flex size-10 items-center justify-center rounded-md bg-primary-soft text-primary-text">
+            <Route size={20} strokeWidth={2} aria-hidden />
+          </span>
+          <div>
+            <h1 className="text-row font-semibold">Orders map</h1>
+            <p className="text-meta text-fg-muted">{routeSummary(route)}</p>
+          </div>
+        </div>
+      </header>
       <div className="pointer-events-none absolute inset-x-0 top-0 bottom-tabbar">
         <BottomSheet
           title="Orders"
@@ -76,9 +82,16 @@ export function ShipperHome({
               <div className="flex items-baseline justify-between">
                 <h2 className="text-heading font-semibold">Orders</h2>
                 <span className="text-meta text-fg-muted tabular-nums">
-                  {orders ? `${shown.length.toString()} shown` : "Loading"}
+                  {orders
+                    ? `${shown.length.toString()} shown · ${active.toString()} active`
+                    : "Loading"}
                 </span>
               </div>
+              {first && (
+                <p className="truncate text-meta text-fg-muted">
+                  {first.from} → {first.to}
+                </p>
+              )}
               {book && (
                 <button
                   className="w-full rounded-xl bg-primary p-3 font-bold text-on-primary"
@@ -117,10 +130,10 @@ export function ShipperHome({
                 Active
               </FilterChip>
             </ChipRow>
-            <ChipRow label="Sort by:">
-              <DropdownChip value="ETA" />
-              <FilterButton />
-            </ChipRow>
+            <p className="flex items-center gap-2 pt-1 text-meta text-fg-muted">
+              <MapPin size={16} strokeWidth={1.8} className="text-primary-text" aria-hidden />
+              Tap an order to open its details
+            </p>
           </div>
           {failed && (
             <p role="alert" className="px-4 py-3 text-body text-fg-muted">
@@ -137,7 +150,7 @@ export function ShipperHome({
             <EmptyState
               icon={Package}
               title="No orders match"
-              body="Try a different search or clear the filter."
+              body="Try a different search or clear the active filter."
             />
           ) : (
             <ul className="divide-y divide-border">
@@ -146,9 +159,14 @@ export function ShipperHome({
                   key={o.id}
                   avatar={<Avatar name={o.to} />}
                   title={`${o.ref} · ${o.to}`}
-                  meta={`¥${o.price.toLocaleString()}${o.saving > 0 ? ` · saved ¥${o.saving.toLocaleString()}` : ""}`}
+                  meta={`${o.from} → ${o.to}`}
+                  note={`¥${o.price.toLocaleString()}${o.saving > 0 ? ` · saved ¥${o.saving.toLocaleString()}` : ""}`}
                   status={{ text: statusLabel(o.status), tone: statusTone(o.status) }}
-                  trailing={<span className="text-meta font-semibold tabular-nums">{o.eta}</span>}
+                  trailing={
+                    <span className="text-meta font-semibold tabular-nums">
+                      {shortClock(o.arrives)}
+                    </span>
+                  }
                   onClick={() => {
                     onOpen(o);
                   }}

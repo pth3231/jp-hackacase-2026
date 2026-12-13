@@ -88,7 +88,9 @@ export function DetailScreen({
             ]}
           />
           <Text style={[type.row, styles.h3]}>Hand over at the pickup spot</Text>
-          <Text style={[type.body, styles.p]}>Scan the parcel QR to record the handover.</Text>
+          <Text style={[type.body, styles.p]}>
+            {`${order.from}, ${order.pickupAt}. Scan the parcel QR to record the handover.`}
+          </Text>
           {scanning && <ScanScreen verifyScan={verify} />}
         </Card>
         {nextStep ? (

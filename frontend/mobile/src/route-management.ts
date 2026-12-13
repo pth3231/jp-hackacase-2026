@@ -1,3 +1,5 @@
+import type { components } from "../../shared/api-types";
+
 export type ManagedRouteStatus = "open" | "finished";
 
 export type ManagedRoute = {
@@ -24,15 +26,9 @@ function localDateValue(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
-function dateOffset(days: number): string {
-  const date = new Date();
-  date.setHours(12, 0, 0, 0);
-  date.setDate(date.getDate() + days);
-  return localDateValue(date);
-}
-
 export function defaultRouteDateRange(now: Date = new Date()): RouteDateRange {
-  const to = localDateValue(now);
+  // A month back for history, two ahead because that is how far routes can be declared.
+  const to = localDateValue(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 60, 12));
   const fromDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 30, 12);
   return { from: localDateValue(fromDate), to };
 }
@@ -50,49 +46,25 @@ export function filterRoutes(
     .sort((a, b) => b.date.localeCompare(a.date) || a.title.localeCompare(b.title));
 }
 
-export const demoRoutes: ManagedRoute[] = [
-  {
-    id: "t1-full-run",
-    title: "Shin-Kiba → Okutama · Truck T1",
-    status: "open",
-    date: dateOffset(0),
-    from: "Shin-Kiba Cross-dock",
-    to: "Okutama Depot",
-    orderRefs: ["KB-2041", "KB-2042", "KB-2044"],
-    stops: ["Shin-Kiba Cross-dock", "Tachikawa Hub", "Ome Base", "Okutama Depot"],
-    km: 90.7,
-  },
-  {
-    id: "tachikawa-morning",
-    title: "Tachikawa · Morning delivery",
-    status: "open",
-    date: dateOffset(-2),
-    from: "Shin-Kiba Cross-dock",
-    to: "Tachikawa Hub",
-    orderRefs: ["KB-2038", "KB-2039"],
-    stops: ["Shin-Kiba Cross-dock", "Tachikawa Hub"],
-    km: 49.5,
-  },
-  {
-    id: "ome-return",
-    title: "Ome · Return run",
-    status: "finished",
-    date: dateOffset(-1),
-    from: "Ome Base",
-    to: "Shin-Kiba Cross-dock",
-    orderRefs: ["KB-2043"],
-    stops: ["Ome Base", "Shin-Kiba Cross-dock"],
-    km: 83.3,
-  },
-  {
-    id: "okutama-evening",
-    title: "Okutama · Evening run",
-    status: "finished",
-    date: dateOffset(-8),
-    from: "Shin-Kiba Cross-dock",
-    to: "Okutama Depot",
-    orderRefs: ["KB-2028", "KB-2030"],
-    stops: ["Shin-Kiba Cross-dock", "Tachikawa Hub", "Okutama Depot"],
-    km: 89.4,
-  },
-];
+export function toManagedRoute(
+  trip: components["schemas"]["DriverTripOut"],
+  now: Date = new Date(),
+): ManagedRoute {
+  const first = trip.legs[0];
+  const last = trip.legs.at(-1);
+  const from = first?.from_name ?? "";
+  const to = last?.to_name ?? "";
+  // Japan is UTC+9 all year; shifting the clock avoids needing time-zone data on the phone.
+  const departs = new Date(first ? Date.parse(first.departs_at) + 9 * 3_600_000 : now.getTime());
+  return {
+    id: trip.id,
+    title: `${from} → ${to} · ${trip.vehicle}`,
+    status: last && Date.parse(last.arrives_at) < now.getTime() ? "finished" : "open",
+    date: departs.toISOString().slice(0, 10),
+    from,
+    to,
+    stops: [from, ...trip.legs.map((leg) => leg.to_name)],
+    orderRefs: trip.orders,
+    km: trip.km,
+  };
+}

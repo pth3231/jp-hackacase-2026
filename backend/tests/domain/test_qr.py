@@ -32,7 +32,7 @@ def test_token_is_stable_and_carries_only_the_shipment_id() -> None:
 
 def test_token_is_valid_only_inside_its_window() -> None:
     token = issue(QrCodec(SECRET))
-    assert reason(token, NOW - timedelta(seconds=1)) == "expired_token"
+    assert reason(token, NOW - timedelta(seconds=1)) == "not_yet_valid"
     assert reason(token, NOW + DAY) == "expired_token"
 
 

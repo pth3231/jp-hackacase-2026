@@ -8,6 +8,7 @@ export {
   CircleAlert,
   CircleCheck,
   Clock,
+  MapPin,
   Navigation,
   Package,
   PackageOpen,

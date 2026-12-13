@@ -69,29 +69,20 @@ def google_routes_api_key() -> str:
 GoogleRoutesApiKey = Annotated[str, Depends(google_routes_api_key)]
 
 
-def _waypoint(stop: DemoStop) -> dict[str, object]:
-    latitude, longitude = _DEMO_STOPS[stop]
-    return {
-        "location": {
-            "latLng": {
-                "latitude": latitude,
-                "longitude": longitude,
-            }
-        }
-    }
+Point = tuple[float, float]
 
 
-async def _request_route(api_key: str) -> RouteGeometryOut:
-    stops = [
-        DemoStop.SHINKIBA_CROSSDOCK,
-        DemoStop.TACHIKAWA_HUB,
-        DemoStop.OME_BASE,
-        DemoStop.OKUTAMA_DEPOT,
-    ]
+def _waypoint(point: Point) -> dict[str, object]:
+    latitude, longitude = point
+    return {"location": {"latLng": {"latitude": latitude, "longitude": longitude}}}
+
+
+async def request_route(api_key: str, points: list[Point]) -> RouteGeometryOut:
+    """The road route through `points`, in order. Google's answer is never stored."""
     request: dict[str, object] = {
-        "origin": _waypoint(stops[0]),
-        "destination": _waypoint(stops[-1]),
-        "intermediates": [_waypoint(stop) for stop in stops[1:-1]],
+        "origin": _waypoint(points[0]),
+        "destination": _waypoint(points[-1]),
+        "intermediates": [_waypoint(point) for point in points[1:-1]],
         "travelMode": "DRIVE",
         "polylineQuality": "OVERVIEW",
         "languageCode": "en",
@@ -150,4 +141,5 @@ async def _request_route(api_key: str) -> RouteGeometryOut:
 
 @router.get("/routes/okutama-demo", response_model=RouteGeometryOut)
 async def okutama_demo_route(_: CurrentUser, api_key: GoogleRoutesApiKey) -> RouteGeometryOut:
-    return await _request_route(api_key)
+    stops = list(DemoStop)
+    return await request_route(api_key, [_DEMO_STOPS[stop] for stop in stops])

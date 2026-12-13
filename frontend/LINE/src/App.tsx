@@ -12,6 +12,7 @@ import { Tracking } from "./screens/Tracking";
 import { Package, Route, User, Wallet } from "./ui/icons";
 import { EmptyState } from "./ui/states";
 import { TabBar } from "./ui/TabBar";
+import { Spinner } from "./ui/states";
 import { Button } from "./ui/Button";
 
 const tabs = [
@@ -108,6 +109,9 @@ export function Home({ user, onSignOut }: { user: Account; onSignOut: () => void
           }}
         />
       );
+    // Just booked, or just opened: the list has not arrived yet.
+    if (tab === "orders" && view.name === "detail" && orders === null && !failed)
+      return <Spinner />;
     if (tab === "orders" || tab === "route")
       return (
         <ShipperHome
@@ -127,6 +131,10 @@ export function Home({ user, onSignOut }: { user: Account; onSignOut: () => void
         <section aria-label="Profile" className="space-y-4 px-6 pt-12">
           <h1 className="text-title font-bold text-fg">{user.display_name}</h1>
           <p className="text-body text-fg-muted">{user.email}</p>
+          <p className="text-body text-fg-muted">
+            {user.role === "delivery" ? "Driver" : "Shipper"}
+            {user.carrier ? ` · ${user.carrier}` : ""}
+          </p>
           <Button variant="secondary" full onClick={onSignOut}>
             Sign out
           </Button>

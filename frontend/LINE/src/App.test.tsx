@@ -70,7 +70,55 @@ describe("App shell", () => {
     expect(await screen.findByRole("button", { name: /KB-1 · 奥多摩/ })).toHaveTextContent(
       "¥8,500 · saved ¥1,200",
     );
-    expect(screen.getByText("3 shown")).toBeInTheDocument();
+    expect(screen.getByText("3 shown · 2 active")).toBeInTheDocument();
+  });
+
+  it("is laid out like the driver app's Orders screen", async () => {
+    render(<App />);
+    const row = await screen.findByRole("button", { name: /KB-1 · 奥多摩/ });
+    expect(row).toHaveTextContent("新木場 → 奥多摩 • Awaiting pickup");
+    expect(screen.getByRole("heading", { name: "Orders map" })).toBeInTheDocument();
+    expect(screen.getByText("Tap an order to open its details")).toBeInTheDocument();
+    expect(screen.queryByText("Sort by:")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Notifications" })).not.toBeInTheDocument();
+  });
+
+  it("shows the road distance and time of the first order's route", async () => {
+    const before = fetchMock.getMockImplementation();
+    fetchMock.mockImplementation((input, init) =>
+      input === "/api/shipments/s1/route"
+        ? json({ stops: [], encoded_polyline: "ab", distance_meters: 90_700, duration: "8880s" })
+        : (before?.(input, init) ?? json({}, 404)),
+    );
+    render(<App />);
+    expect(await screen.findByText("90.7 km · 2 hr 28 min")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /KB-1 · 奥多摩/ })).toHaveTextContent(
+      "12/14 14:20",
+    );
+  });
+
+  it("asks for a shipment's road route once, however often the screen reopens", async () => {
+    listed = [shipment(7, "awaiting_pickup")];
+    const before = fetchMock.getMockImplementation();
+    fetchMock.mockImplementation((input, init) =>
+      input === "/api/shipments/s7/route"
+        ? json({ stops: [], encoded_polyline: "ab", distance_meters: 1000, duration: "60s" })
+        : (before?.(input, init) ?? json({}, 404)),
+    );
+    render(<App />);
+    await screen.findByText("1.0 km · 1 min");
+    await userEvent.click(screen.getByRole("link", { name: "Profile" }));
+    await userEvent.click(screen.getByRole("link", { name: "Orders" }));
+    await screen.findByText("1.0 km · 1 min");
+    expect(fetchMock.mock.calls.filter(([url]) => url === "/api/shipments/s7/route")).toHaveLength(
+      1,
+    );
+  });
+
+  it("the profile says which role is signed in", async () => {
+    render(<App />);
+    await userEvent.click(screen.getByRole("link", { name: "Profile" }));
+    expect(screen.getByText("Shipper")).toBeInTheDocument();
   });
 
   it("says so when the orders cannot be loaded", async () => {

@@ -1,4 +1,6 @@
-"""Synthetic network for exercising search and filtering. Fictional data, fresh database only.
+"""Synthetic network for exercising search and filtering. Fictional data.
+
+A re-run adds only the hubs and routes the database lacks, and leaves the rest alone.
 
     cd backend && uv run python -m scripts.seed_synthetic
 
@@ -9,7 +11,8 @@ Space is filled through the real booking function, so capacity and documents mat
 import random
 import secrets
 import uuid
-from datetime import UTC, datetime, time, timedelta
+from collections import Counter
+from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
@@ -22,7 +25,7 @@ from app.domain.roles import Role
 from app.domain.schedule import plan
 from app.models import User
 from app.models.dispatch import Hub, Leg, Trip, Vehicle
-from app.shipments import orders
+from app.shipments import network, orders
 from app.shipments.schemas import BookingIn, HubPickup, SelfDrop, SizeClass, TempZone
 from scripts.seed_dispatch import CARRIERS, VAN_LOOPS
 
@@ -51,6 +54,17 @@ BASES = [
     ("H-CHI", "千葉", 35.613, 140.113),
     ("H-NAR", "成田", 35.777, 140.318),
     ("H-TSU", "土浦", 36.079, 140.205),
+    ("H-NUM", "沼津", 35.103, 138.859),
+    ("H-SHZ", "静岡", 34.972, 138.389),
+    ("H-HAM", "浜松", 34.704, 137.735),
+    ("H-NGY", "名古屋", 35.171, 136.882),
+    ("H-MAT", "松本", 36.231, 137.965),
+    ("H-NGN", "長野", 36.643, 138.189),
+    ("H-KOR", "郡山", 37.398, 140.388),
+    ("H-FKS", "福島", 37.755, 140.459),
+    ("H-SEN", "仙台", 38.260, 140.882),
+    ("H-MIT", "水戸", 36.371, 140.476),
+    ("H-IWK", "いわき", 37.058, 140.892),
 ]
 
 LOOPS = VAN_LOOPS | {
@@ -66,6 +80,8 @@ LOOPS = VAN_LOOPS | {
     "H-UTS": [("S-KANU", "鹿沼", 36.567, 139.745), ("S-MOKA", "真岡", 36.440, 140.013)],
     "H-CHI": [("S-FUNA", "船橋", 35.695, 139.985), ("S-KISA", "木更津", 35.376, 139.917)],
     "H-NAR": [("S-SAKU", "佐倉", 35.724, 140.224), ("S-CHOS", "銚子", 35.735, 140.827)],
+    "H-NGY": [("S-SAKA", "栄", 35.170, 136.908), ("S-KANA", "金山", 35.143, 136.901)],
+    "H-SEN": [("S-NAGM", "長町", 38.226, 140.886), ("S-IZUM", "泉中央", 38.322, 140.881)],
 }
 
 # route, stops outbound, departure out / back (JST), one temperature zone per truck
@@ -82,6 +98,10 @@ TRUNKS = [
     ("T8", ["H-OMI", "H-UTS"], time(7, 30), time(14, 0), ["ambient"]),
     ("T9", ["H-HAC", "H-KOF"], time(6, 0), time(13, 0), ["ambient", "chilled"]),
     ("T10", ["H-KUM", "H-CHB"], time(10, 0), time(15, 0), ["ambient"]),
+    ("T11", ["H-OTA", "H-NUM", "H-SHZ", "H-HAM", "H-NGY"], time(4, 0), time(15, 0), ["ambient"]),
+    ("T12", ["H-TAC", "H-KOF", "H-MAT", "H-NGN"], time(4, 30), time(15, 0), ["chilled"]),
+    ("T13", ["H-OMI", "H-KOR", "H-FKS", "H-SEN"], time(4, 0), time(15, 0), ["ambient"]),
+    ("T14", ["H-CHI", "H-TSU", "H-MIT", "H-IWK"], time(5, 0), time(14, 0), ["frozen"]),
 ]  # fmt: skip
 
 VANS = [
@@ -91,7 +111,7 @@ VANS = [
     ("H-ITA", "ambient"),
     ("H-YOK", "ambient"), ("H-YOK", "chilled"), ("H-ODA", "ambient"), ("H-KOF", "ambient"),
     ("H-OMI", "ambient"), ("H-TAK", "ambient"), ("H-CHB", "ambient"), ("H-UTS", "ambient"),
-    ("H-CHI", "ambient"), ("H-NAR", "ambient"),
+    ("H-CHI", "ambient"), ("H-NAR", "ambient"), ("H-NGY", "ambient"), ("H-SEN", "ambient"),
 ]  # fmt: skip
 
 SHIPPERS = ["奥多摩さくら薬局", "檜原生活協同組合", "青梅かべ農園", "あきる野ベーカリー"]
@@ -105,22 +125,32 @@ CARGO = {
 
 
 def seed(s: Session, ctx: service.Context, now: datetime) -> None:
-    if s.scalar(select(Vehicle.id).limit(1)):
-        return
+    codes = list(s.scalars(select(Vehicle.code)))
+    routes = set(s.scalars(select(Trip.route)))
+    known = set(s.scalars(select(Hub.code)))
     rng = random.Random(2026)  # noqa: S311 - reproducible sample data, not a secret
     points: dict[str, tuple[float, float]] = {}
     for code, name, lat, lng in BASES:
         points[code] = (lat, lng)
-        s.add(Hub(code=code, name=name, kind="base", lat=lat, lng=lng))
+        if code not in known:
+            s.add(Hub(code=code, name=name, kind="base", lat=lat, lng=lng))
     s.flush()
     for base, loop in LOOPS.items():
         for code, name, lat, lng in loop:
             points[code] = (lat, lng)
-            s.add(Hub(code=code, name=name, kind="van_stop", served_by=base, lat=lat, lng=lng))
+            if code not in known:
+                s.add(Hub(code=code, name=name, kind="van_stop", served_by=base, lat=lat, lng=lng))
     s.flush()
 
     drivers = list(s.scalars(select(User).where(User.role == Role.delivery).order_by(User.email)))
-    count = {"truck": 0, "van": 0}
+    # Numbering carries on from the vehicles already there.
+    count = {
+        kind: max((int(c[2:]) for c in codes if c.startswith(kind[0].upper() + "-")), default=0)
+        for kind in ("truck", "van")
+    }
+    load = Counter(
+        driver_id for driver_id, _ in s.execute(select(Trip.driver_id, Trip.vehicle_id).distinct())
+    )
 
     def vehicle(kind: str, zone: str) -> tuple[Vehicle, User | None]:
         count[kind] += 1
@@ -137,7 +167,11 @@ def seed(s: Session, ctx: service.Context, now: datetime) -> None:
         )
         v.carrier = CARRIERS[kind]
         own = [d for d in drivers if d.carrier == v.carrier] or drivers
-        return v, own[count[kind] % len(own)] if own else None
+        if not own:
+            return v, None
+        driver = min(own, key=lambda d: load[d.id])
+        load[driver.id] += 1
+        return v, driver
 
     def trip(
         owner: tuple[Vehicle, User | None],
@@ -166,6 +200,8 @@ def seed(s: Session, ctx: service.Context, now: datetime) -> None:
 
     trunk: list[Trip] = []
     for route, stops, out, back, zones in TRUNKS:
+        if route in routes:
+            continue
         for n, zone in enumerate(zones):
             owner = vehicle("truck", zone)
             stagger = timedelta(minutes=15 * n)
@@ -178,28 +214,32 @@ def seed(s: Session, ctx: service.Context, now: datetime) -> None:
                 trunk.append(trip(owner, route, "return", stops[::-1], when(day, back) + stagger))
 
     # The Niigata night trunk: a truck goes one night and comes back the next.
-    for n, zone in enumerate(["ambient", "frozen"]):
+    for n, zone in enumerate([] if "T4" in routes else ["ambient", "frozen"]):
         owner = vehicle("truck", zone)
         for day in range(DAYS):
             outbound = (day + n) % 2 == 0
             stops = ["H-KOT", "H-NII"] if outbound else ["H-NII", "H-KOT"]
             trip(owner, "T4", "outbound" if outbound else "return", stops, when(day, time(21, 0)))
 
-    spare = vehicle("truck", "ambient")
-    spare[0].status = "maintenance"
-    trip(spare, "T1", "outbound", TRUNKS[0][1], when(1, time(10, 0)))
+    if "T1" not in routes:
+        spare = vehicle("truck", "ambient")
+        spare[0].status = "maintenance"
+        trip(spare, "T1", "outbound", TRUNKS[0][1], when(1, time(10, 0)))
 
     for base, zone in VANS:
+        route = "V-" + base.removeprefix("H-")
+        if route in routes:
+            continue
         owner = vehicle("van", zone)
         stops = [base, *(stop[0] for stop in LOOPS[base]), base]
         for day in range(DAYS):
-            route = "V-" + base.removeprefix("H-")
             trip(owner, route, "outbound", stops, when(day, time(9, 0)))
             trip(owner, route, "return", stops, when(day, time(15, 0)))
     s.flush()
 
     shippers = [
-        service.create_user(
+        s.scalar(select(User).where(User.email == f"shipper{i + 1}@synthetic.example"))
+        or service.create_user(
             s,
             ctx,
             email=f"shipper{i + 1}@synthetic.example",
@@ -233,8 +273,10 @@ def seed(s: Session, ctx: service.Context, now: datetime) -> None:
         )
         orders.book(s, shippers[i], order, str(uuid.uuid4()), now, None)
 
-    nearly_full = next(t for t in trunk if t.route == "T2" and t.direction == "outbound")
-    book(nearly_full, "H-HAC", "H-AKI", 0.95)
+    # Only on the run that lays T2: one nearly full truck for the search to refuse.
+    nearly_full = next((t for t in trunk if t.route == "T2" and t.direction == "outbound"), None)
+    if nearly_full:
+        book(nearly_full, "H-HAC", "H-AKI", 0.95)
     for t in trunk:
         if t is nearly_full or t.route == "T3":
             continue
@@ -243,9 +285,57 @@ def seed(s: Session, ctx: service.Context, now: datetime) -> None:
 
     # Last, so that the bookings above are made against a healthy network.
     # A middle leg: the journey's first and last legs stay open around it.
-    blocked = [t for t in trunk if t.route == "T1" and t.direction == "outbound"][-1]
-    blocked.legs[1].disrupted = True
+    for blocked in [t for t in trunk if t.route == "T1" and t.direction == "outbound"][-1:]:
+        blocked.legs[1].disrupted = True
     s.flush()
+
+
+def top_up(s: Session, now: datetime) -> int:
+    """Carry each seeded timetable forward to DAYS days ahead. Returns the trips added.
+
+    Declared routes are left alone, and a copy that would double-book a vehicle is skipped.
+    """
+    until = now.astimezone(JST).date() + timedelta(days=DAYS)
+    seeded = {t[0] for t in TRUNKS} | {"T4"} | {"V-" + base.removeprefix("H-") for base, _ in VANS}
+    runs: dict[tuple[uuid.UUID, str], dict[date, list[Trip]]] = {}
+    for t in s.scalars(select(Trip).where(Trip.route.in_(seeded))):
+        if t.vehicle.status == "active":
+            day = t.legs[0].departs_at.astimezone(JST).date()
+            runs.setdefault((t.vehicle_id, t.route), {}).setdefault(day, []).append(t)
+
+    added = 0
+    for (vehicle_id, route), days in runs.items():
+        # The Niigata night truck goes one day and comes back the next.
+        period = timedelta(days=2 if route == "T4" else 1)
+        day = max(days) + timedelta(days=1)
+        while day <= until:
+            # After a long gap there is no run to copy: take the latest one of the same kind.
+            source = day - period
+            while source not in days and source > min(days):
+                source -= period
+            shift = day - source
+            for old in days.get(source, []):
+                first, last = old.legs[0].departs_at + shift, old.legs[-1].arrives_at + shift
+                if network.double_booked(s, vehicle_id, first, last):
+                    continue
+                new = Trip(route=route, vehicle=old.vehicle, direction=old.direction)
+                new.driver_id = old.driver_id
+                new.legs = [
+                    Leg(
+                        position=x.position,
+                        from_hub=x.from_hub,
+                        to_hub=x.to_hub,
+                        departs_at=x.departs_at + shift,
+                        arrives_at=x.arrives_at + shift,
+                    )
+                    for x in old.legs
+                ]
+                s.add(new)
+                days.setdefault(day, []).append(new)
+                added += 1
+            day += timedelta(days=1)
+    s.flush()
+    return added
 
 
 if __name__ == "__main__":
@@ -253,6 +343,7 @@ if __name__ == "__main__":
 
     with SessionLocal.begin() as session:
         seed(session, service.context_for(settings), datetime.now(UTC))
+        print(f"{top_up(session, datetime.now(UTC))} trips added to keep {DAYS} days ahead")
         print(
             f"{len(list(session.scalars(select(Vehicle))))} vehicles, "
             f"{len(list(session.scalars(select(Trip))))} trips"

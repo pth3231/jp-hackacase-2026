@@ -16,6 +16,7 @@
   "dependencies": {
     "@line/liff": "^2.25.0",
     "@tailwindcss/vite": "^4.3.5",
+    "@vis.gl/react-google-maps": "^1.10.2",
     "lucide-react": "^1.91.0",
     "qrcode.react": "^4.2.0",
     "react": "^19.0.0",

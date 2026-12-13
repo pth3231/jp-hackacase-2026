@@ -1,6 +1,7 @@
 """Booking, scanning, manifests and document access. Some stubs remain."""
 
 import uuid
+from contextlib import suppress
 from typing import Annotated
 
 from fastapi import (
@@ -18,8 +19,10 @@ from sqlalchemy import func, or_, select
 
 from app.auth import service
 from app.auth.deps import AdminUser, Ctx, CurrentUser, Session, require_roles
+from app.core.config import settings
 from app.domain.roles import Role
 from app.domain.shipment_state import ScanStep
+from app.maps.router import request_route
 from app.models import User
 from app.models.dispatch import Hub, Notification, Order, ScanEvent, Shipment, Vehicle
 from app.notifications import Pusher, notify
@@ -41,11 +44,13 @@ from app.shipments.schemas import (
     PriceOut,
     RejectedScanOut,
     RouteOption,
+    RouteStopOut,
     ScanIn,
     ScanOut,
     SearchIn,
     ShipmentDetailOut,
     ShipmentOut,
+    ShipmentRouteOut,
     TripIn,
 )
 
@@ -54,6 +59,7 @@ router = APIRouter(prefix="/api", tags=["shipments"])
 SCAN_STATUS = {
     "invalid_token": 400,
     "expired_token": 400,
+    "not_yet_valid": 400,
     "wrong_driver": 403,
     "wrong_vehicle": 403,
     "wrong_state": 409,
@@ -147,6 +153,31 @@ def get_shipment(
     return orders.detail(session, o, ctx.qr)
 
 
+@router.get("/shipments/{shipment_id}/route")
+async def get_shipment_route(
+    user: Shipper, shipment_id: uuid.UUID, session: Session
+) -> ShipmentRouteOut:
+    o = session.scalar(
+        select(Order).join(Shipment).where(Order.shipper_id == user.id, Shipment.id == shipment_id)
+    )
+    if o is None:
+        raise HTTPException(404, "Shipment not found")
+    legs = [a.leg for a in o.shipment.allocations]
+    codes = [legs[0].from_hub, *(x.to_hub for x in legs)]
+    hubs = {h.code: h for h in session.scalars(select(Hub).where(Hub.code.in_(codes)))}
+    stops = [RouteStopOut(name=hubs[c].name, lat=hubs[c].lat, lng=hubs[c].lng) for c in codes]
+    road = None
+    if key := settings.google_routes_api_key.get_secret_value():
+        with suppress(HTTPException):  # the map still shows the stops
+            road = await request_route(key, [(s.lat, s.lng) for s in stops])
+    return ShipmentRouteOut(
+        stops=stops,
+        encoded_polyline=road.encoded_polyline if road else None,
+        distance_meters=road.distance_meters if road else None,
+        duration=road.duration if road else None,
+    )
+
+
 @router.get("/driver/shipments")
 def list_driver_shipments(user: Driver, session: Session) -> list[DriverShipmentOut]:
     return orders.for_driver(session, user)
@@ -158,8 +189,13 @@ def list_driver_vehicles(user: Driver, session: Session) -> list[DriverVehicleOu
 
 
 @router.get("/driver/trips")
-def list_driver_trips(user: Driver, ctx: Ctx, session: Session) -> list[DriverTripOut]:
-    return trips.upcoming(session, user, ctx.clock())
+def list_driver_trips(
+    user: Driver,
+    ctx: Ctx,
+    session: Session,
+    days_back: Annotated[int, Query(ge=0, le=90)] = 0,
+) -> list[DriverTripOut]:
+    return trips.listing(session, user, ctx.clock(), days_back)
 
 
 @router.post("/driver/trips", status_code=status.HTTP_201_CREATED)

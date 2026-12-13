@@ -30,11 +30,8 @@ test("book, scan at pickup and delivery, and see it in admin", async ({ page }) 
   await page.getByRole("button", { name: "Find routes" }).click();
   await expect(page.getByRole("radio").first()).toBeChecked();
   await page.getByRole("checkbox").check();
-  await page.getByRole("button", { name: "Check price and availability" }).click();
-  await page.getByRole("button", { name: "Confirm booking" }).click();
-  await expect(page.getByText(/^Booked KB-/)).toBeVisible();
-  await page.getByRole("button", { name: "← Orders" }).click();
-  await page.getByRole("button", { name: /KB-/ }).click();
+  // One tap books at the price shown, and the parcel's QR code opens.
+  await page.getByRole("button", { name: /^Book · ¥/ }).click();
   await expect(page.getByRole("img", { name: /Parcel QR/ })).toBeVisible();
 
   const listed = await page.request.get(`${LINE}/api/shipments`);

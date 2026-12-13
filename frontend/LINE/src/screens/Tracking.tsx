@@ -1,12 +1,20 @@
 import { useState } from "react";
 
-import { clock, dayClock, usePolled, type Order, type ShipmentDetail } from "../shipments";
+import {
+  clock,
+  dayClock,
+  usePolled,
+  type Order,
+  type ShipmentDetail,
+  useRoute,
+} from "../shipments";
 import { trackingTimeline } from "../shipment-flow";
 import { Avatar } from "../ui/Avatar";
 import { BottomSheet, type Snap } from "../ui/BottomSheet";
 import { Button, IconButton } from "../ui/Button";
 import { ArrowLeft, Check, Phone, Truck } from "../ui/icons";
-import { MapCanvas, MapMarker, RouteLine } from "../ui/map";
+import { MapMarker, RouteLine } from "../ui/map";
+import { RouteMap } from "../ui/RouteMap";
 import { cn } from "../ui/cn";
 import { StatusPill } from "../ui/StatusPill";
 import { TopBar } from "../ui/TopBar";
@@ -15,18 +23,19 @@ export function Tracking({ order, onBack }: { order: Order; onBack: () => void }
   const [snap, setSnap] = useState<Snap>("half");
   const data = usePolled(`/api/shipments/${order.id}`).data as ShipmentDetail | null;
   const status = data?.status ?? order.status;
+  const route = useRoute(order.id);
   const times = Object.fromEntries((data?.timeline ?? []).map((t) => [t.status, clock(t.at)]));
   const steps = trackingTimeline(status, order.eta, times);
   return (
     <>
-      <MapCanvas>
+      <RouteMap route={route}>
         <RouteLine
           d="M90 150 C160 190 260 170 250 230 S190 320 130 330"
           remainingD="M250 230 C240 290 190 320 130 330"
         />
         <MapMarker x={250} y={230} icon={Truck} label="Driver" active />
         <MapMarker x={130} y={330} icon={Check} label="You" />
-      </MapCanvas>
+      </RouteMap>
       <TopBar
         title="Your delivery"
         leading={

@@ -193,6 +193,20 @@ class TransitionOut(Out):
     location: str | None
 
 
+class RouteStopOut(Out):
+    name: str
+    lat: float
+    lng: float
+
+
+class ShipmentRouteOut(Out):
+    stops: list[RouteStopOut]
+    # All three are null when Google Routes is not configured or did not answer.
+    encoded_polyline: str | None
+    distance_meters: int | None
+    duration: str | None
+
+
 class ShipmentDetailOut(ShipmentOut):
     qr_token: str | None
     timeline: list[TransitionOut]
@@ -321,3 +335,5 @@ class DriverTripOut(Out):
     vehicle: str
     direction: Direction
     legs: list[TripLegOut]
+    km: float
+    orders: list[str]

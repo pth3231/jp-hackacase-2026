@@ -1,12 +1,13 @@
 import { QRCodeSVG } from "qrcode.react";
 import { createPortal } from "react-dom";
 
-import { dayClock, usePolled, type Order, type ShipmentDetail } from "../shipments";
+import { dayClock, usePolled, type Order, type ShipmentDetail, useRoute } from "../shipments";
 import { Avatar } from "../ui/Avatar";
 import { Button, IconButton } from "../ui/Button";
 import { Card } from "../ui/Card";
 import { ArrowLeft, Banknote, Clock, Share2, Truck, Package } from "../ui/icons";
-import { MapCanvas, MapMarker, RouteLine } from "../ui/map";
+import { MapMarker, RouteLine } from "../ui/map";
+import { RouteMap } from "../ui/RouteMap";
 import { StatStrip } from "../ui/StatStrip";
 import { StatusPill } from "../ui/StatusPill";
 import { TopBar } from "../ui/TopBar";
@@ -22,19 +23,20 @@ export function DeliveryDetail({
 }) {
   const data = usePolled(`/api/shipments/${order.id}`).data as ShipmentDetail | null;
   const status = data?.status ?? order.status;
+  const route = useRoute(order.id);
   // Nothing left to scan once it has arrived or was called off.
   const token = status === "delivered" || status === "cancelled" ? null : data?.qr_token;
 
   return (
     <>
-      <MapCanvas>
+      <RouteMap route={route}>
         <RouteLine
           d="M110 150 C150 210 230 190 250 260"
           remainingD="M180 195 C215 205 240 225 250 260"
         />
         <MapMarker x={110} y={150} icon={Package} label="Pickup" />
         <MapMarker x={250} y={260} icon={Truck} label={order.eta} active />
-      </MapCanvas>
+      </RouteMap>
       <TopBar
         title={order.ref}
         leading={
@@ -66,7 +68,10 @@ export function DeliveryDetail({
               { icon: Package, value: `¥${order.saving.toLocaleString()}`, label: "Saved" },
             ]}
           />
-          <p className="mt-2 text-meta text-fg-muted">Arrives {dayClock(order.arrives)} JST</p>
+          <p className="mt-2 text-meta text-fg-muted">
+            Handover at {order.from}: {dayClock(order.pickupAt)} JST
+          </p>
+          <p className="text-meta text-fg-muted">Arrives {dayClock(order.arrives)} JST</p>
           {token && (
             <>
               <h3 className="mt-4 text-row font-semibold">Show this QR to the driver</h3>

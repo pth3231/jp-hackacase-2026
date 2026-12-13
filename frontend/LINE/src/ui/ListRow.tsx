@@ -7,6 +7,7 @@ export function ListRow({
   avatar,
   title,
   meta,
+  note,
   status,
   trailing,
   active = false,
@@ -15,6 +16,7 @@ export function ListRow({
   avatar: ReactNode;
   title: string;
   meta: string;
+  note?: string;
   status?: { text: string; tone: Tone };
   trailing?: ReactNode;
   active?: boolean;
@@ -34,7 +36,7 @@ export function ListRow({
         {avatar}
         <span className="min-w-0 flex-1">
           <span className="block truncate text-row font-semibold">{title}</span>
-          <span className="block truncate text-meta text-fg-muted tabular-nums">
+          <span className="block text-meta text-fg-muted tabular-nums">
             {meta}
             {status ? (
               <>
@@ -43,6 +45,9 @@ export function ListRow({
               </>
             ) : null}
           </span>
+          {note ? (
+            <span className="block truncate text-meta text-fg-muted tabular-nums">{note}</span>
+          ) : null}
         </span>
         {trailing ? <span className="flex shrink-0 items-center gap-2">{trailing}</span> : null}
       </button>

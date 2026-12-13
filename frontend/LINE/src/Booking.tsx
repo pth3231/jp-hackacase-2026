@@ -3,8 +3,9 @@ import type { components } from "../../shared/api-types";
 type Schema = components["schemas"];
 type Option = Schema["RouteOption"];
 type Body = Schema["BookingIn"];
-const input = "block w-full rounded-lg border border-border-strong bg-surface p-3 text-fg";
-const button = "w-full rounded-xl bg-primary p-3 font-bold text-on-primary disabled:opacity-50";
+const input = "block min-h-14 w-full rounded-lg border border-border-strong bg-surface p-3 text-fg";
+const button =
+  "min-h-14 w-full rounded-xl bg-primary p-3 font-bold text-on-primary disabled:opacity-50";
 const date = (at: string) =>
   new Date(at).toLocaleString("ja-JP", {
     timeZone: "Asia/Tokyo",
@@ -27,28 +28,20 @@ export function Booking({
 }) {
   const [routes, setRoutes] = useState<Option[] | null>(null);
   const [hubs, setHubs] = useState<Schema["HubOut"][]>([]);
-  const [recent, setRecent] = useState<Schema["ShipmentOut"][]>([]);
   const [choice, setChoice] = useState(0);
   const [busy, setBusy] = useState(false);
   const [booked, setBooked] = useState("");
   const [message, setMessage] = useState("");
-  const [quote, setQuote] = useState<Schema["PriceOut"] | null>(null);
   const [duplicate, setDuplicate] = useState(false);
   const key = useRef("");
+  const found = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let live = true;
-    void Promise.all(
-      ["shipments", "hubs"].map(async (p) => {
-        const response = await fetch("/api/" + p);
+    void fetch("/api/hubs")
+      .then(async (response) => {
         if (!response.ok) throw new Error();
-        return (await response.json()) as unknown;
-      }),
-    )
-      .then(([history, places]) => {
-        if (live) {
-          setHubs(places as Schema["HubOut"][]);
-          setRecent(history as Schema["ShipmentOut"][]);
-        }
+        const places = (await response.json()) as Schema["HubOut"][];
+        if (live) setHubs(places);
       })
       .catch(() => {
         if (live) setMessage("Could not load places. Try again.");
@@ -57,6 +50,12 @@ export function Booking({
       live = false;
     };
   }, []);
+  // The results open below the button that asked for them: bring them into view.
+  useEffect(() => {
+    // jsdom has no layout, so no scrollIntoView.
+    if (found.current && "scrollIntoView" in HTMLElement.prototype)
+      found.current.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [routes]);
   const selected = routes?.[choice];
   const reader = (form: HTMLFormElement) => {
     const data = new FormData(form);
@@ -75,7 +74,6 @@ export function Booking({
     reservation: field("reservation") === "hard" ? ("hard" as const) : ("standard" as const),
   });
   function reset() {
-    setQuote(null);
     setDuplicate(false);
     setMessage("");
     setBooked("");
@@ -118,16 +116,13 @@ export function Booking({
     e.preventDefault();
     if (!selected || busy) return;
     const field = reader(e.currentTarget);
-    const price: Schema["PriceIn"] = {
+    const body: Body = {
       trip_id: selected.trip_id,
       origin_hub: selected.origin_hub,
       destination_hub: selected.destination_hub,
       first_mile: selected.first_mile,
       last_mile: selected.last_mile,
       ...cargo(field),
-    };
-    const body: Body = {
-      ...price,
       business_name: field("business"),
       address: field("address"),
       description: field("description"),
@@ -139,20 +134,22 @@ export function Booking({
     setBusy(true);
     setMessage("");
     try {
-      const res = await fetch(quote ? "/api/shipments" : "/api/shipments/price", {
+      const res = await fetch("/api/shipments", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           "Idempotency-Key": key.current,
-          ...(quote ? { "If-Price-Yen": String(quote.price_yen) } : {}),
+          // The server refuses if the fare is no longer the one shown.
+          "If-Price-Yen": String(selected.price.price_yen),
         },
-        body: JSON.stringify(quote ? body : price),
+        body: JSON.stringify(body),
       });
       if (!res.ok) {
         const error = (await res.json()) as { detail?: unknown };
         if (error.detail === "PRICE_CHANGED") {
           reset();
-          setMessage("Fare changed. Check the new price before confirming.");
+          setRoutes(null);
+          setMessage("The fare changed. Find routes again to see the new price.");
           return;
         }
         if (error.detail === "POSSIBLE_DUPLICATE_ORDER") {
@@ -167,65 +164,64 @@ export function Booking({
         );
         return;
       }
-      if (!quote) {
-        setQuote((await res.json()) as Schema["PriceOut"]);
-        return;
-      }
       const placed = (await res.json()) as Schema["ShipmentDetailOut"];
-      setRecent((old) => [placed, ...old.filter((x) => x.id !== placed.id)]);
       reset();
       setBooked(placed.id);
       setMessage("Booked " + placed.ref + " · ¥" + placed.price_yen.toLocaleString());
+      show?.(placed.id);
     } catch {
       setMessage("Connection interrupted. Retry without editing the order.");
     } finally {
       setBusy(false);
     }
   }
+  const bases = hubs.filter((h) => h.kind !== "van_stop");
+  const orphans = hubs.filter(
+    (h) => h.kind === "van_stop" && !bases.some((b) => b.code === h.served_by),
+  );
+  const places = [
+    ...bases.map((b) => ({
+      label: b.name,
+      hubs: [b, ...hubs.filter((h) => h.served_by === b.code)],
+    })),
+    ...(orphans.length ? [{ label: "Local stops", hubs: orphans }] : []),
+  ];
+  const status = message && (
+    <p role="status" className="rounded-lg bg-warning-soft p-3 text-warning-text">
+      {message}
+    </p>
+  );
   return (
     <main className="h-full space-y-5 overflow-y-auto p-5 text-fg">
-      <button onClick={close} className="font-semibold text-primary-text">
+      <button onClick={close} className="min-h-12 font-semibold text-primary-text">
         ← Orders
       </button>
       <h1 className="text-title font-bold">Book transport</h1>
-      {recent.length > 0 && (
-        <section className="rounded-xl bg-surface p-3">
-          <h2 className="font-semibold">My bookings</h2>
-          {recent.map((r) => (
-            <p key={r.id} className="border-t border-border py-2">
-              {r.ref} · {r.status} · ¥{r.price_yen.toLocaleString()}
-              <br />
-              {date(r.pickup_at)} JST
-            </p>
-          ))}
-        </section>
-      )}
       <form
         onSubmit={(e) => void submit(e)}
         onChange={(e) => {
-          reset();
           const changed = e.target as unknown as HTMLInputElement;
-          if (SEARCHED.has(changed.name)) setRoutes(null);
+          // Ticking the declaration or choosing a payment is not a different order.
+          if (!SEARCHED.has(changed.name)) return;
+          reset();
+          setRoutes(null);
         }}
       >
         <fieldset disabled={busy} className="space-y-4">
-          <label>
-            Business name
-            <input className={input} name="business" required maxLength={80} defaultValue={name} />
-          </label>
-          <label>
-            Billing address
-            <input className={input} name="address" maxLength={120} />
-          </label>
+          <h2 className="text-heading font-semibold">Where and when</h2>
           {(["origin", "destination"] as const).map((end) => (
             <label key={end} className="block">
               {end === "origin" ? "From" : "To"}
               <select className={input} name={end} required defaultValue="">
                 <option value="">Choose a place</option>
-                {hubs.map((h) => (
-                  <option key={h.code} value={h.code}>
-                    {h.name}
-                  </option>
+                {places.map((group) => (
+                  <optgroup key={group.label} label={group.label}>
+                    {group.hubs.map((h) => (
+                      <option key={h.code} value={h.code}>
+                        {h.name}
+                      </option>
+                    ))}
+                  </optgroup>
                 ))}
               </select>
             </label>
@@ -234,74 +230,82 @@ export function Booking({
             Ready date · Japan time
             <input className={input} name="ready" type="date" required defaultValue={today()} />
           </label>
+          <h2 className="text-heading font-semibold">What you are sending</h2>
           <label className="block">
-            Temperature
-            <select className={input} name="zone">
-              <option value="ambient">ambient</option>
-              <option value="controlled">controlled 10–20 °C</option>
-              <option value="chilled">chilled 2–8 °C</option>
-              <option value="frozen">frozen −18 °C</option>
-            </select>
-          </label>
-          <label>
             Goods
             <input className={input} name="description" required maxLength={100} />
           </label>
-          <label>
-            Category
-            <select className={input} name="goods">
-              {["food", "medicine", "essentials", "general"].map((x) => (
-                <option key={x}>{x}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Size
-            <select className={input} name="size">
-              {["S", "M", "L", "cage", "pallet"].map((x) => (
-                <option key={x}>{x}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Quantity
-            <input
-              className={input}
-              name="quantity"
-              type="number"
-              min="1"
-              max="50"
-              defaultValue="1"
-              required
-            />
-          </label>
-          <label>
-            Total weight (kg)
-            <input
-              className={input}
-              name="weight"
-              type="number"
-              min="0.001"
-              step="0.001"
-              required
-            />
-          </label>
-          <label>
-            Total volume (m³)
-            <input
-              className={input}
-              name="volume"
-              type="number"
-              min="0.001"
-              step="0.001"
-              required
-            />
-          </label>
-          <label>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="block">
+              Category
+              <select className={input} name="goods">
+                <option value="food">Food</option>
+                <option value="medicine">Medicine</option>
+                <option value="essentials">Essentials</option>
+                <option value="general">General</option>
+              </select>
+            </label>
+            <label className="block">
+              Temperature
+              <select className={input} name="zone">
+                <option value="ambient">Room temp.</option>
+                <option value="controlled">10–20 °C</option>
+                <option value="chilled">Chilled 2–8 °C</option>
+                <option value="frozen">Frozen −18 °C</option>
+              </select>
+            </label>
+            <label className="block">
+              Size
+              <select className={input} name="size">
+                <option value="S">Small</option>
+                <option value="M">Medium</option>
+                <option value="L">Large</option>
+                <option value="cage">Cage</option>
+                <option value="pallet">Pallet</option>
+              </select>
+            </label>
+            <label className="block">
+              Quantity
+              <input
+                className={input}
+                name="quantity"
+                type="number"
+                min="1"
+                max="50"
+                defaultValue="1"
+                required
+              />
+            </label>
+            <label className="block">
+              Total weight (kg)
+              <input
+                className={input}
+                name="weight"
+                type="number"
+                inputMode="decimal"
+                min="0.001"
+                step="0.001"
+                required
+              />
+            </label>
+            <label className="block">
+              Total volume (m³)
+              <input
+                className={input}
+                name="volume"
+                type="number"
+                inputMode="decimal"
+                min="0.001"
+                step="0.001"
+                required
+              />
+            </label>
+          </div>
+          <label className="block">
             Reservation
             <select className={input} name="reservation">
-              <option>standard</option>
-              <option>hard</option>
+              <option value="standard">Standard</option>
+              <option value="hard">Guaranteed (food, medicine, essentials)</option>
             </select>
           </label>
           <button
@@ -312,71 +316,69 @@ export function Booking({
               if (form) void find(form);
             }}
           >
-            Find routes
+            {busy && !routes ? "Searching…" : "Find routes"}
           </button>
-          {routes?.length === 0 && <p>No route can carry this. Try another date or place.</p>}
-          {routes?.map((r, i) => (
-            <label
-              key={r.trip_id}
-              className="block rounded-xl border border-border-strong bg-surface p-3"
-            >
-              <input
-                type="radio"
-                name="route"
-                checked={i === choice}
-                onChange={() => {
-                  setChoice(i);
-                }}
-              />{" "}
-              ¥{r.price.price_yen.toLocaleString()}
-              {r.legs.map((leg) => (
-                <span key={leg.kind + leg.departs_at} className="block">
-                  {date(leg.departs_at)} {leg.from_name} → {leg.to_name}
-                  {leg.kind === "truck" ? "" : " (van)"}
-                </span>
-              ))}
-              <span className="block">Arrives {date(r.legs.at(-1)?.arrives_at ?? "")} JST</span>
-            </label>
-          ))}
-          <label>
-            Payment
-            <select className={input} name="payment">
-              <option value="cash">現金</option>
-              <option value="card">カード</option>
-              <option value="bank_transfer">振込</option>
-            </select>
+          {!selected && status}
+          <div ref={found} className="space-y-3">
+            {routes?.length === 0 && (
+              <p className="rounded-lg bg-surface p-3">
+                No truck goes there directly on that day. Try another date or a nearer hub.
+              </p>
+            )}
+            {routes?.map((r, i) => (
+              <label
+                key={r.trip_id}
+                className="block rounded-xl border border-border-strong bg-surface p-3 has-checked:border-primary has-checked:bg-primary-soft"
+              >
+                <input
+                  type="radio"
+                  name="route"
+                  checked={i === choice}
+                  onChange={() => {
+                    setChoice(i);
+                  }}
+                />{" "}
+                <span className="font-bold">¥{r.price.price_yen.toLocaleString()}</span> · arrives{" "}
+                {date(r.legs.at(-1)?.arrives_at ?? "")} JST
+                {r.legs.map((leg) => (
+                  <span key={leg.kind + leg.departs_at} className="block text-meta text-fg-muted">
+                    {date(leg.departs_at)} {leg.from_name} → {leg.to_name}
+                    {leg.kind === "truck" ? "" : " (van)"}
+                  </span>
+                ))}
+              </label>
+            ))}
+          </div>
+          <h2 className="text-heading font-semibold">Payment</h2>
+          <label className="block">
+            Business name
+            <input className={input} name="business" required maxLength={80} defaultValue={name} />
           </label>
           <label className="block">
-            <input type="checkbox" required /> No hazardous goods or chemicals
+            Billing address (optional)
+            <input className={input} name="address" maxLength={120} />
           </label>
-          {message && (
-            <p role="status" className="rounded-lg bg-warning-soft p-3 text-warning-text">
-              {message}
-            </p>
-          )}
-          {quote && (
-            <p>
-              Estimated fare ¥{quote.price_yen.toLocaleString()} · Final price checked at booking
-            </p>
-          )}
-          {booked && show && (
-            <button
-              type="button"
-              className={button}
-              onClick={() => {
-                show(booked);
-              }}
-            >
-              Show QR code
+          <label className="block">
+            Pay by
+            <select className={input} name="payment">
+              <option value="cash">Cash (現金)</option>
+              <option value="card">Card (カード)</option>
+              <option value="bank_transfer">Bank transfer (振込)</option>
+            </select>
+          </label>
+          <label className="flex min-h-12 items-center gap-3">
+            <input type="checkbox" required className="size-6" /> No hazardous goods or chemicals
+          </label>
+          {selected && status}
+          {booked && show ? null : (
+            <button disabled={!selected} className={button}>
+              {duplicate
+                ? "Confirm repeat order"
+                : selected
+                  ? `Book · ¥${selected.price.price_yen.toLocaleString()}`
+                  : "Choose a route to book"}
             </button>
           )}
-          <button disabled={!selected} className={button}>
-            {duplicate
-              ? "Confirm repeat order"
-              : quote
-                ? "Confirm booking"
-                : "Check price and availability"}
-          </button>
         </fieldset>
       </form>
     </main>

@@ -523,6 +523,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/shipments/{shipment_id}/route": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Shipment Route */
+        get: operations["get_shipment_route_api_shipments__shipment_id__route_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -777,8 +794,12 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Km */
+            km: number;
             /** Legs */
             legs: components["schemas"]["TripLegOut"][];
+            /** Orders */
+            orders: string[];
             /** Vehicle */
             vehicle: string;
         };
@@ -1052,6 +1073,15 @@ export interface components {
              */
             trip_id: string;
         };
+        /** RouteStopOut */
+        RouteStopOut: {
+            /** Lat */
+            lat: number;
+            /** Lng */
+            lng: number;
+            /** Name */
+            name: string;
+        };
         /** ScanIn */
         ScanIn: {
             location?: components["schemas"]["Location"] | null;
@@ -1213,6 +1243,17 @@ export interface components {
             size: components["schemas"]["SizeClass"];
             status: components["schemas"]["ShipmentStatus"];
             temp_zone: components["schemas"]["TempZone"];
+        };
+        /** ShipmentRouteOut */
+        ShipmentRouteOut: {
+            /** Distance Meters */
+            distance_meters: number | null;
+            /** Duration */
+            duration: string | null;
+            /** Encoded Polyline */
+            encoded_polyline: string | null;
+            /** Stops */
+            stops: components["schemas"]["RouteStopOut"][];
         };
         /**
          * ShipmentStatus
@@ -2055,7 +2096,9 @@ export interface operations {
     };
     list_driver_trips_api_driver_trips_get: {
         parameters: {
-            query?: never;
+            query?: {
+                days_back?: number;
+            };
             header?: never;
             path?: never;
             cookie?: {
@@ -2468,6 +2511,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ShipmentDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_shipment_route_api_shipments__shipment_id__route_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shipment_id: string;
+            };
+            cookie?: {
+                kaeribin_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShipmentRouteOut"];
                 };
             };
             /** @description Validation Error */

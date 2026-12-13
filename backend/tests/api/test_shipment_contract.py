@@ -62,6 +62,7 @@ ENDPOINTS: list[tuple[str, str, Mapping[str, object] | None, frozenset[Role]]] =
     ("POST", "/api/shipments/search", SEARCH, SHIPPER),
     ("POST", "/api/shipments", BOOKING, SHIPPER),
     ("GET", "/api/shipments", None, SHIPPER),
+    ("GET", "/api/shipments/00000000-0000-0000-0000-000000000000/route", None, SHIPPER),
     ("GET", f"/api/shipments/{uuid.UUID(int=2)}", None, SHIPPER),
     ("GET", "/api/driver/shipments", None, DRIVER),
     ("POST", "/api/scans", SCAN, DRIVER),

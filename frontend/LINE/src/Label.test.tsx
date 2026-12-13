@@ -12,6 +12,7 @@ const order = {
   status: "awaiting_pickup" as const,
   eta: "16:22",
   arrives: "2026-12-16T07:22:00Z",
+  pickupAt: "2026-12-15T06:19:00Z",
   price: 900,
   saving: 100,
 };

@@ -127,6 +127,7 @@ export type Order = {
   to: string;
   status: DriverShipment["status"];
   eta: string;
+  pickupAt: string;
   size: string;
   quantity: number;
   zone: string;
@@ -159,6 +160,12 @@ export async function fetchDriverShipments(apiUrl: string, token: string): Promi
     to: s.legs[s.legs.length - 1]?.to_name ?? "",
     status: s.status,
     eta: new Date(s.eta).toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" }),
+    pickupAt: new Date(s.pickup_at).toLocaleString("ja-JP", {
+      month: "numeric",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    }),
     size: s.size,
     quantity: s.quantity,
     zone: s.temp_zone,
@@ -194,8 +201,13 @@ export const fetchHubs = (apiUrl: string, token: string) =>
   getList<components["schemas"]["HubOut"]>(apiUrl, token, "/api/hubs");
 export const fetchVehicles = (apiUrl: string, token: string) =>
   getList<components["schemas"]["DriverVehicleOut"]>(apiUrl, token, "/api/driver/vehicles");
-export const fetchTrips = (apiUrl: string, token: string) =>
-  getList<components["schemas"]["DriverTripOut"]>(apiUrl, token, "/api/driver/trips");
+/** Routes still to run; `daysBack` adds the ones that finished that recently. */
+export const fetchTrips = (apiUrl: string, token: string, daysBack = 0) =>
+  getList<components["schemas"]["DriverTripOut"]>(
+    apiUrl,
+    token,
+    `/api/driver/trips${daysBack ? `?days_back=${daysBack.toString()}` : ""}`,
+  );
 
 /** The saved trip, or the reason it was refused. */
 export async function declareTrip(

@@ -81,13 +81,27 @@ const shipments = () => [
   shipment(2043, "Ome Base", "Shin-Kiba Cross-dock", "delivered"),
   shipment(2044, "Okutama Depot", "Tachikawa Hub", "bumped"),
 ];
-/** The signed-in server: the account, the road route and this driver's shipments. */
+const hours = (n: number) => new Date(Date.now() + n * 3_600_000).toISOString();
+const trip = (id: string, from: string, to: string, inHours: number) => ({
+  id,
+  vehicle: "T-001",
+  direction: "outbound",
+  km: 12.5,
+  orders: [],
+  legs: [
+    { from_name: from, to_name: to, departs_at: hours(inHours), arrives_at: hours(inHours + 1) },
+  ],
+});
+const trips = () => [trip("a", "青梅", "立川", -48), trip("b", "立川", "青梅", 48)];
+/** The signed-in server: the account, the road route and this driver's shipments and trips. */
 const server = (role: string, carrier: string | null) => (url: string) =>
   url.endsWith("/api/maps/routes/okutama-demo")
     ? reply(200, routeGeometry)
     : url.endsWith("/api/driver/shipments")
       ? reply(200, shipments())
-      : reply(200, account(role, carrier));
+      : url.includes("/api/driver/trips")
+        ? reply(200, trips())
+        : reply(200, account(role, carrier));
 const ordersTab = () => screen.findByRole("tab", { name: "Orders" });
 
 async function fill(label: string, value: string) {
@@ -400,9 +414,19 @@ describe("signed in (same shell as the web app)", () => {
     expect(screen.queryByTestId("route-map")).toBeNull();
     expect(screen.getByRole("radio", { name: "Open" })).toBeTruthy();
     expect(screen.getByRole("radio", { name: "Finished" })).toBeTruthy();
+    expect(await screen.findByText("立川 → 青梅 · T-001")).toBeTruthy();
     await press("radio", "Finished");
-    expect(screen.getByText(/finished routes/)).toBeTruthy();
-    expect(screen.getByText("Ome · Return run")).toBeTruthy();
+    expect(screen.getByText("1 finished route")).toBeTruthy();
+    expect(screen.getByText("青梅 → 立川 · T-001")).toBeTruthy();
+  });
+
+  test("a shipper's Route tab is empty and asks for no driver trips", async () => {
+    await signedIn("shipper", null);
+    await press("tab", "Route");
+    expect(screen.getByText("No routes found")).toBeTruthy();
+    expect(fetchMock.mock.calls.filter(([url]) => String(url).includes("/api/driver/"))).toEqual(
+      [],
+    );
   });
 
   const handle = () => screen.getByTestId("route-sheet-handle");

@@ -39,7 +39,10 @@ export function ScanScreen({ verifyScan }: { verifyScan: (token: string) => Prom
       {result?.ok === true && <Text style={[type.body, styles.text]}>Scan accepted</Text>}
       {result?.ok === false && (
         <Text role="alert" style={[type.body, styles.text]}>
-          Rejected: {result.reason}
+          Rejected:{" "}
+          {result.reason === "not_yet_valid"
+            ? "too early, this code opens 24 hours before departure"
+            : result.reason}
         </Text>
       )}
       {result && (
