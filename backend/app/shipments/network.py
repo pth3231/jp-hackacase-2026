@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.domain.capacity import Capacity, OverbookingError, reserve
 from app.domain.dispatch import quote
-from app.domain.geo import distance_km
+from app.domain.geo import leg_km
 from app.models.dispatch import Allocation, Hub, Item, Leg, Shipment, Trip, Vehicle
 from app.shipments.schemas import (
     AdminLegOut,
@@ -76,7 +76,7 @@ def empty_km(s: Session, leg: Leg, rate: float) -> float:
     if rate > 0:
         return 0
     a, b = s.get_one(Hub, leg.from_hub), s.get_one(Hub, leg.to_hub)
-    return round(distance_km(a.lat, a.lng, b.lat, b.lng), 1)
+    return round(leg_km(a.code, b.code, (a.lat, a.lng), (b.lat, b.lng)), 1)
 
 
 def listing(s: Session, now: datetime) -> list[AdminLegOut]:
