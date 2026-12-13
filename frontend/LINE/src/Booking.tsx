@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef, type SyntheticEvent } from "react";
 import type { components } from "../../shared/api-types";
 type Schema = components["schemas"];
-type Leg = Schema["LegOut"];
+type Option = Schema["RouteOption"];
 type Body = Schema["BookingIn"];
 const input = "block w-full rounded-lg border border-border-strong bg-surface p-3 text-fg";
 const button = "w-full rounded-xl bg-primary p-3 font-bold text-on-primary disabled:opacity-50";
@@ -11,19 +11,13 @@ const date = (at: string) =>
     dateStyle: "short",
     timeStyle: "short",
   });
-function journeys(legs: Leg[]) {
-  const result: { first: Leg; last: Leg }[] = [];
-  for (const first of legs) {
-    if (first.vehicle_kind !== "truck" || !first.available) continue;
-    for (const last of legs) {
-      if (last.trip_id === first.trip_id && last.departs_at >= first.departs_at && last.available)
-        result.push({ first, last });
-    }
-  }
-  return result;
-}
+// Changing any of these asks a different question, so the routes found no longer answer it.
+const SEARCHED = new Set(
+  "origin destination ready zone size quantity weight volume goods reservation".split(" "),
+);
+const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Tokyo" });
 export function Booking({ name, close }: { name: string; close: () => void }) {
-  const [legs, setLegs] = useState<Leg[]>([]);
+  const [routes, setRoutes] = useState<Option[] | null>(null);
   const [hubs, setHubs] = useState<Schema["HubOut"][]>([]);
   const [recent, setRecent] = useState<Schema["ShipmentOut"][]>([]);
   const [choice, setChoice] = useState(0);
@@ -35,62 +29,92 @@ export function Booking({ name, close }: { name: string; close: () => void }) {
   useEffect(() => {
     let live = true;
     void Promise.all(
-      ["legs", "shipments", "hubs"].map(async (p) => {
+      ["shipments", "hubs"].map(async (p) => {
         const response = await fetch("/api/" + p);
         if (!response.ok) throw new Error();
         return (await response.json()) as unknown;
       }),
     )
-      .then(([network, history, places]) => {
+      .then(([history, places]) => {
         if (live) {
-          setLegs(network as Leg[]);
           setHubs(places as Schema["HubOut"][]);
           setRecent(history as Schema["ShipmentOut"][]);
         }
       })
       .catch(() => {
-        if (live) setMessage("Could not load trips. Try again.");
+        if (live) setMessage("Could not load places. Try again.");
       });
     return () => {
       live = false;
     };
   }, []);
-  const routes = journeys(legs);
-  const selected = routes[choice];
+  const selected = routes?.[choice];
+  const reader = (form: HTMLFormElement) => {
+    const data = new FormData(form);
+    return (k: string) => {
+      const value = data.get(k);
+      return typeof value === "string" ? value : "";
+    };
+  };
+  const cargo = (field: (k: string) => string) => ({
+    temp_zone: field("zone") as Body["temp_zone"],
+    weight_kg: Number(field("weight")),
+    volume_m3: Number(field("volume")),
+    size: field("size") as Body["size"],
+    goods: field("goods") as Body["goods"],
+    quantity: Number(field("quantity")),
+    reservation: field("reservation") === "hard" ? ("hard" as const) : ("standard" as const),
+  });
   function reset() {
     setQuote(null);
     setDuplicate(false);
     setMessage("");
     key.current = "";
   }
+  async function find(form: HTMLFormElement) {
+    const field = reader(form);
+    if (!["origin", "destination", "ready", "weight", "volume"].every((k) => field(k))) {
+      setMessage("Choose both places, the date, the weight and the volume first.");
+      return;
+    }
+    const query: Schema["SearchIn"] = {
+      ...cargo(field),
+      origin: field("origin"),
+      destination: field("destination"),
+      ready_date: field("ready"),
+    };
+    reset();
+    setRoutes(null);
+    setBusy(true);
+    try {
+      const res = await fetch("/api/shipments/search", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(query),
+      });
+      if (!res.ok) {
+        setMessage("Check your shipment details and reservation type.");
+        return;
+      }
+      setRoutes((await res.json()) as Option[]);
+      setChoice(0);
+    } catch {
+      setMessage("Could not search. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
   async function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!selected || busy) return;
-    const form = new FormData(e.currentTarget);
-    const field = (k: string) => {
-      const value = form.get(k);
-      return typeof value === "string" ? value : "";
-    };
-    const { first, last } = selected;
-    const zone = first.capacity[0]?.temp_zone;
-    if (!zone) return;
+    const field = reader(e.currentTarget);
     const price: Schema["PriceIn"] = {
-      trip_id: first.trip_id,
-      origin_hub: first.from_hub,
-      destination_hub: last.to_hub,
-      first_mile: field("pickup")
-        ? { mode: "van", stop_code: field("pickup") }
-        : { mode: "self_drop" },
-      last_mile: field("delivery")
-        ? { mode: "van", stop_code: field("delivery") }
-        : { mode: "hub_pickup" },
-      temp_zone: zone,
-      weight_kg: Number(field("weight")),
-      volume_m3: Number(field("volume")),
-      size: field("size") as Body["size"],
-      goods: field("goods") as Body["goods"],
-      quantity: Number(field("quantity")),
-      reservation: field("reservation") === "hard" ? "hard" : "standard",
+      trip_id: selected.trip_id,
+      origin_hub: selected.origin_hub,
+      destination_hub: selected.destination_hub,
+      first_mile: selected.first_mile,
+      last_mile: selected.last_mile,
+      ...cargo(field),
     };
     const body: Body = {
       ...price,
@@ -165,7 +189,14 @@ export function Booking({ name, close }: { name: string; close: () => void }) {
           ))}
         </section>
       )}
-      <form onSubmit={(e) => void submit(e)} onChange={reset}>
+      <form
+        onSubmit={(e) => void submit(e)}
+        onChange={(e) => {
+          reset();
+          const changed = e.target as unknown as HTMLInputElement;
+          if (SEARCHED.has(changed.name)) setRoutes(null);
+        }}
+      >
         <fieldset disabled={busy} className="space-y-4">
           <label>
             Business name
@@ -175,44 +206,32 @@ export function Booking({ name, close }: { name: string; close: () => void }) {
             Billing address
             <input className={input} name="address" maxLength={120} />
           </label>
-          <label>
-            Trip · Japan time
-            <select
-              className={input}
-              value={choice}
-              onChange={(e) => {
-                setChoice(Number(e.target.value));
-              }}
-            >
-              {routes.length === 0 && <option>No trips available</option>}
-              {routes.map(({ first, last }, i) => (
-                <option key={first.id + last.id} value={i}>
-                  {first.vehicle} · {first.from_hub} → {last.to_hub} · {date(first.departs_at)} ·{" "}
-                  {first.capacity[0]?.temp_zone}
-                </option>
-              ))}
-            </select>
-          </label>
-          {selected && <p>Arrival {date(selected.last.arrives_at)} JST</p>}
-          {(["pickup", "delivery"] as const).map((mode) => (
-            <label key={mode}>
-              Van {mode}
-              <select className={input} name={mode} key={choice}>
-                <option value="">Use hub</option>
-                {hubs
-                  .filter(
-                    (h) =>
-                      h.served_by ===
-                      (mode === "pickup" ? selected?.first.from_hub : selected?.last.to_hub),
-                  )
-                  .map((h) => (
-                    <option key={h.code} value={h.code}>
-                      {h.name}
-                    </option>
-                  ))}
+          {(["origin", "destination"] as const).map((end) => (
+            <label key={end} className="block">
+              {end === "origin" ? "From" : "To"}
+              <select className={input} name={end} required defaultValue="">
+                <option value="">Choose a place</option>
+                {hubs.map((h) => (
+                  <option key={h.code} value={h.code}>
+                    {h.name}
+                  </option>
+                ))}
               </select>
             </label>
           ))}
+          <label className="block">
+            Ready date · Japan time
+            <input className={input} name="ready" type="date" required defaultValue={today()} />
+          </label>
+          <label className="block">
+            Temperature
+            <select className={input} name="zone">
+              <option value="ambient">ambient</option>
+              <option value="controlled">controlled 10–20 °C</option>
+              <option value="chilled">chilled 2–8 °C</option>
+              <option value="frozen">frozen −18 °C</option>
+            </select>
+          </label>
           <label>
             Goods
             <input className={input} name="description" required maxLength={100} />
@@ -274,6 +293,40 @@ export function Booking({ name, close }: { name: string; close: () => void }) {
               <option>hard</option>
             </select>
           </label>
+          <button
+            type="button"
+            className={button}
+            onClick={(e) => {
+              const form = e.currentTarget.form;
+              if (form) void find(form);
+            }}
+          >
+            Find routes
+          </button>
+          {routes?.length === 0 && <p>No route can carry this. Try another date or place.</p>}
+          {routes?.map((r, i) => (
+            <label
+              key={r.trip_id}
+              className="block rounded-xl border border-border-strong bg-surface p-3"
+            >
+              <input
+                type="radio"
+                name="route"
+                checked={i === choice}
+                onChange={() => {
+                  setChoice(i);
+                }}
+              />{" "}
+              ¥{r.price.price_yen.toLocaleString()}
+              {r.legs.map((leg) => (
+                <span key={leg.kind + leg.departs_at} className="block">
+                  {date(leg.departs_at)} {leg.from_name} → {leg.to_name}
+                  {leg.kind === "truck" ? "" : " (van)"}
+                </span>
+              ))}
+              <span className="block">Arrives {date(r.legs.at(-1)?.arrives_at ?? "")} JST</span>
+            </label>
+          ))}
           <label>
             Payment
             <select className={input} name="payment">

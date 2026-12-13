@@ -25,6 +25,10 @@ test("book, scan at pickup and delivery, and see it in admin", async ({ page }) 
   await page.locator('input[name="description"]').fill("Vegetables");
   await page.locator('input[name="weight"]').fill("20");
   await page.locator('input[name="volume"]').fill("0.2");
+  await page.getByRole("combobox", { name: "From" }).selectOption("H-KOT");
+  await page.getByRole("combobox", { name: "To" }).selectOption("H-OKU");
+  await page.getByRole("button", { name: "Find routes" }).click();
+  await expect(page.getByRole("radio").first()).toBeChecked();
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Check price and availability" }).click();
   await page.getByRole("button", { name: "Confirm booking" }).click();

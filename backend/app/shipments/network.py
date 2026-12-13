@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from math import ceil
 
 from fastapi import HTTPException
@@ -18,6 +18,8 @@ from app.shipments.schemas import (
     Van,
     ZoneCapacity,
 )
+
+TRANSFER = timedelta(minutes=30)  # a van must reach the hub this long before the truck leaves
 
 
 def load(body: PriceIn) -> Capacity:
@@ -146,7 +148,7 @@ def route(s: Session, b: PriceIn) -> list[tuple[str, Leg]]:
         ):
             legs = path(van, start, end)
             if legs and (
-                legs[-1].arrives_at <= trunk[0].departs_at
+                legs[-1].arrives_at <= trunk[0].departs_at - TRANSFER
                 if first
                 else legs[0].departs_at >= trunk[-1].arrives_at
             ):

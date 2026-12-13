@@ -23,7 +23,7 @@ from app.domain.shipment_state import ScanStep
 from app.models import User
 from app.models.dispatch import Hub, Notification, Order, ScanEvent, Shipment, Vehicle
 from app.notifications import Pusher, notify
-from app.shipments import network, orders, pdf, scans
+from app.shipments import network, orders, pdf, scans, search
 from app.shipments.schemas import (
     AdminLegOut,
     AdminOrder,
@@ -38,8 +38,10 @@ from app.shipments.schemas import (
     PriceIn,
     PriceOut,
     RejectedScanOut,
+    RouteOption,
     ScanIn,
     ScanOut,
+    SearchIn,
     ShipmentDetailOut,
     ShipmentOut,
 )
@@ -92,6 +94,11 @@ def list_notifications(user: CurrentUser, session: Session) -> list[Notification
 @router.post("/shipments/price")
 def price_shipment(_: Shipper, body: PriceIn, ctx: Ctx, session: Session) -> PriceOut:
     return network.evaluate(session, body, ctx.clock(), lock=False)[1]
+
+
+@router.post("/shipments/search")
+def search_routes(_: Shipper, body: SearchIn, ctx: Ctx, session: Session) -> list[RouteOption]:
+    return search.search(session, body, ctx.clock())
 
 
 @router.post("/shipments", status_code=status.HTTP_201_CREATED)

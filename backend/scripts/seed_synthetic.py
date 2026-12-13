@@ -1,0 +1,227 @@
+"""Synthetic network for exercising search and filtering. Fictional data, fresh database only.
+
+    cd backend && uv run python -m scripts.seed_synthetic
+
+Follows docs/data/seed-data.md. Separate from seed_dispatch, which the demo and E2E rely on.
+Space is filled through the real booking function, so capacity and documents match the API's.
+"""
+
+import random
+import secrets
+import uuid
+from datetime import UTC, datetime, time, timedelta
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.auth import service
+from app.core.config import settings
+from app.domain.geo import leg_km
+from app.domain.goods import GoodsCategory, Reservation
+from app.domain.roles import Role
+from app.models import User
+from app.models.dispatch import Hub, Leg, Trip, Vehicle
+from app.shipments import orders
+from app.shipments.schemas import BookingIn, HubPickup, SelfDrop, SizeClass, TempZone
+from scripts.seed_dispatch import VAN_LOOPS
+
+DAYS = 5
+JST = ZoneInfo("Asia/Tokyo")
+
+BASES = [
+    ("H-KOT", "新木場", 35.645, 139.826),
+    ("H-OTA", "平和島", 35.583, 139.749),
+    ("H-ITA", "板橋", 35.775, 139.680),
+    ("H-TAC", "立川", 35.697, 139.414),
+    ("H-HAC", "八王子", 35.666, 139.316),
+    ("H-OME", "青梅", 35.788, 139.276),
+    ("H-AKI", "五日市", 35.733, 139.217),
+    ("H-OKU", "奥多摩", 35.809, 139.097),
+    ("H-NII", "新潟", 37.916, 139.036),
+]
+
+LOOPS = VAN_LOOPS | {
+    "H-OTA": [("S-KAMA", "蒲田", 35.562, 139.716), ("S-OMOR", "大森", 35.588, 139.728)],
+    "H-ITA": [("S-AKAB", "赤羽", 35.778, 139.721), ("S-NARI", "成増", 35.777, 139.631)],
+    "H-TAC": [("S-KUNI", "国立", 35.699, 139.446), ("S-AKIS", "昭島", 35.705, 139.353)],
+}
+
+# route, stops outbound, departure out / back (JST), one temperature zone per truck
+TRUNKS = [
+    ("T1", ["H-KOT", "H-TAC", "H-OME", "H-OKU"], time(6, 0), time(13, 30),
+     ["ambient", "controlled", "chilled", "frozen"]),
+    ("T2", ["H-OTA", "H-HAC", "H-AKI"], time(6, 30), time(13, 0),
+     ["ambient", "chilled", "controlled"]),
+    ("T3", ["H-ITA", "H-TAC"], time(7, 0), time(15, 0), ["ambient", "chilled"]),
+]  # fmt: skip
+
+VANS = [
+    ("H-OKU", "ambient"), ("H-OKU", "chilled"), ("H-OME", "ambient"), ("H-OME", "controlled"),
+    ("H-AKI", "ambient"), ("H-AKI", "chilled"), ("H-HAC", "ambient"), ("H-HAC", "frozen"),
+    ("H-KOT", "ambient"), ("H-KOT", "chilled"), ("H-TAC", "ambient"), ("H-OTA", "ambient"),
+    ("H-ITA", "ambient"),
+]  # fmt: skip
+
+SHIPPERS = ["奥多摩さくら薬局", "檜原生活協同組合", "青梅かべ農園", "あきる野ベーカリー"]
+
+CARGO = {
+    "ambient": (GoodsCategory.general, "日用雑貨"),
+    "controlled": (GoodsCategory.food, "米と味噌"),
+    "chilled": (GoodsCategory.medicine, "冷蔵医薬品"),
+    "frozen": (GoodsCategory.food, "冷凍食品"),
+}
+
+
+def seed(s: Session, ctx: service.Context, now: datetime) -> None:
+    if s.scalar(select(Vehicle.id).limit(1)):
+        return
+    rng = random.Random(2026)  # noqa: S311 - reproducible sample data, not a secret
+    points: dict[str, tuple[float, float]] = {}
+    for code, name, lat, lng in BASES:
+        points[code] = (lat, lng)
+        s.add(Hub(code=code, name=name, kind="base", lat=lat, lng=lng))
+    s.flush()
+    for base, loop in LOOPS.items():
+        for code, name, lat, lng in loop:
+            points[code] = (lat, lng)
+            s.add(Hub(code=code, name=name, kind="van_stop", served_by=base, lat=lat, lng=lng))
+    s.flush()
+
+    drivers = list(s.scalars(select(User).where(User.role == Role.delivery).order_by(User.email)))
+    count = {"truck": 0, "van": 0}
+
+    def vehicle(kind: str, zone: str) -> tuple[Vehicle, User | None]:
+        count[kind] += 1
+        code = f"{kind[0].upper()}-{count[kind]:03}"
+        v = Vehicle(
+            code=code,
+            registration="SYN-" + code,
+            kind=kind,
+            status="active",
+            zone=zone,
+            max_grams=1_000_000 if kind == "truck" else 350_000,
+            max_litres=5000 if kind == "truck" else 1800,
+            pallets=3 if kind == "truck" else 1,
+        )
+        total = count["truck"] + count["van"]
+        return v, drivers[total % len(drivers)] if drivers else None
+
+    def trip(
+        owner: tuple[Vehicle, User | None],
+        route: str,
+        direction: str,
+        stops: list[str],
+        at: datetime,
+    ) -> Trip:
+        v, driver = owner
+        t = Trip(route=route, vehicle=v, direction=direction)
+        t.driver_id = driver.id if driver else None
+        for i, (a, b) in enumerate(zip(stops, stops[1:], strict=False)):
+            speed = 60 if route == "T4" else 30
+            minutes = round(leg_km(a, b, points[a], points[b]) / speed * 60)
+            arrives = at + timedelta(minutes=minutes)
+            t.legs.append(Leg(position=i, from_hub=a, to_hub=b, departs_at=at, arrives_at=arrives))
+            at = arrives + timedelta(minutes=10)
+        s.add(t)
+        return t
+
+    first = now.astimezone(JST).date() + timedelta(days=1)
+    days = [first + timedelta(days=d) for d in range(DAYS)]
+
+    def when(day: int, clock: time) -> datetime:
+        return datetime.combine(days[day], clock, JST).astimezone(UTC)
+
+    trunk: list[Trip] = []
+    for route, stops, out, back, zones in TRUNKS:
+        for n, zone in enumerate(zones):
+            owner = vehicle("truck", zone)
+            stagger = timedelta(minutes=15 * n)
+            for day in range(DAYS):
+                if route == "T3" and n:  # the second T3 truck runs the mirror timetable
+                    trunk.append(trip(owner, route, "return", stops[::-1], when(day, out)))
+                    trunk.append(trip(owner, route, "outbound", stops, when(day, back)))
+                    continue
+                trunk.append(trip(owner, route, "outbound", stops, when(day, out) + stagger))
+                trunk.append(trip(owner, route, "return", stops[::-1], when(day, back) + stagger))
+
+    # The Niigata night trunk: a truck goes one night and comes back the next.
+    for n, zone in enumerate(["ambient", "frozen"]):
+        owner = vehicle("truck", zone)
+        for day in range(DAYS):
+            outbound = (day + n) % 2 == 0
+            stops = ["H-KOT", "H-NII"] if outbound else ["H-NII", "H-KOT"]
+            trip(owner, "T4", "outbound" if outbound else "return", stops, when(day, time(21, 0)))
+
+    spare = vehicle("truck", "ambient")
+    spare[0].status = "maintenance"
+    trip(spare, "T1", "outbound", TRUNKS[0][1], when(1, time(10, 0)))
+
+    for base, zone in VANS:
+        owner = vehicle("van", zone)
+        stops = [base, *(stop[0] for stop in LOOPS[base]), base]
+        for day in range(DAYS):
+            route = "V-" + base.removeprefix("H-")
+            trip(owner, route, "outbound", stops, when(day, time(9, 0)))
+            trip(owner, route, "return", stops, when(day, time(15, 0)))
+    s.flush()
+
+    shippers = [
+        service.create_user(
+            s,
+            ctx,
+            email=f"shipper{i + 1}@synthetic.example",
+            password=secrets.token_urlsafe(32),  # nobody signs in as these
+            display_name=name,
+            role=Role.shipper,
+        )
+        for i, name in enumerate(SHIPPERS)
+    ]
+
+    def book(t: Trip, start: str, end: str, share: float) -> None:
+        goods, description = CARGO[t.vehicle.zone]
+        i = rng.randrange(len(shippers))
+        order = BookingIn(
+            trip_id=t.id,
+            origin_hub=start,
+            destination_hub=end,
+            first_mile=SelfDrop(mode="self_drop"),
+            last_mile=HubPickup(mode="hub_pickup"),
+            size=SizeClass.L,
+            quantity=1,
+            weight_kg=round(t.vehicle.max_grams * share / 1000),
+            volume_m3=round(t.vehicle.max_litres * share * 0.9 / 1000, 2),
+            temp_zone=TempZone(t.vehicle.zone),
+            goods=goods,
+            reservation=Reservation.standard,
+            payment_method=rng.choice(["cash", "card", "bank_transfer"]),
+            description=f"{description} {uuid.uuid4().hex[:6]}",
+            business_name=SHIPPERS[i],
+            no_hazardous_goods=True,
+        )
+        orders.book(s, shippers[i], order, str(uuid.uuid4()), now, None)
+
+    nearly_full = next(t for t in trunk if t.route == "T2" and t.direction == "outbound")
+    book(nearly_full, "H-HAC", "H-AKI", 0.95)
+    for t in trunk:
+        if t is nearly_full or t.route == "T3":
+            continue
+        share = rng.uniform(0.55, 0.75) if t.direction == "outbound" else rng.uniform(0.1, 0.3)
+        book(t, t.legs[0].from_hub, t.legs[-1].to_hub, share)
+
+    # Last, so that the bookings above are made against a healthy network.
+    # A middle leg: the journey's first and last legs stay open around it.
+    blocked = [t for t in trunk if t.route == "T1" and t.direction == "outbound"][-1]
+    blocked.legs[1].disrupted = True
+    s.flush()
+
+
+if __name__ == "__main__":
+    from app.db.session import SessionLocal
+
+    with SessionLocal.begin() as session:
+        seed(session, service.context_for(settings), datetime.now(UTC))
+        print(
+            f"{len(list(session.scalars(select(Vehicle))))} vehicles, "
+            f"{len(list(session.scalars(select(Trip))))} trips"
+        )

@@ -1,7 +1,7 @@
 """Shared shipment and order contracts."""
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from enum import StrEnum
 from typing import Annotated, Literal, Self
 
@@ -109,16 +109,10 @@ class Van(In):
     stop_code: str = Field(min_length=1, max_length=20)  # a named stop, never a home address
 
 
-class PriceIn(In):
+class Cargo(In):
     # Total cargo measurements, rounded up to grams and litres for allocation.
     weight_kg: float = Field(gt=0, le=100000, allow_inf_nan=False)
     volume_m3: float = Field(gt=0, le=1000, allow_inf_nan=False)
-
-    trip_id: uuid.UUID
-    origin_hub: str = Field(min_length=1, max_length=20)
-    destination_hub: str = Field(min_length=1, max_length=20)
-    first_mile: Annotated[SelfDrop | Van, Field(discriminator="mode")]
-    last_mile: Annotated[HubPickup | Van, Field(discriminator="mode")]
     size: SizeClass
     quantity: int = Field(ge=1, le=50)
     temp_zone: TempZone
@@ -129,6 +123,20 @@ class PriceIn(In):
     def _goods_allowed(self) -> Self:
         check_goods(self.goods, self.reservation)
         return self
+
+
+class PriceIn(Cargo):
+    trip_id: uuid.UUID
+    origin_hub: str = Field(min_length=1, max_length=20)
+    destination_hub: str = Field(min_length=1, max_length=20)
+    first_mile: Annotated[SelfDrop | Van, Field(discriminator="mode")]
+    last_mile: Annotated[HubPickup | Van, Field(discriminator="mode")]
+
+
+class SearchIn(Cargo):
+    origin: str = Field(min_length=1, max_length=20)  # a base or a named stop, never an address
+    destination: str = Field(min_length=1, max_length=20)
+    ready_date: date  # Japan time
 
 
 class BookingIn(PriceIn):
@@ -266,3 +274,23 @@ class Manifest(Out):
     status: str
     legs: list[AdminLegOut]
     orders: list[AdminOrder]
+
+
+class OptionLeg(Out):
+    kind: LegKind
+    from_name: str
+    to_name: str
+    departs_at: datetime
+    arrives_at: datetime
+
+
+class RouteOption(Out):
+    """One bookable route: the first five fields go back to price and book unchanged."""
+
+    trip_id: uuid.UUID
+    origin_hub: str
+    destination_hub: str
+    first_mile: Annotated[SelfDrop | Van, Field(discriminator="mode")]
+    last_mile: Annotated[HubPickup | Van, Field(discriminator="mode")]
+    price: PriceOut
+    legs: list[OptionLeg]

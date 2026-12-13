@@ -22,6 +22,14 @@ PRICE = {
     "goods": "medicine",
     "reservation": "hard",
 }
+SEARCH = {
+    **{k: PRICE[k] for k in ("weight_kg", "volume_m3", "size", "quantity", "temp_zone")},
+    "goods": "medicine",
+    "reservation": "hard",
+    "origin": "H-NOPE",  # unknown, so an allowed caller gets 404 like the other placeholders
+    "destination": "H-OKU",
+    "ready_date": "2026-12-13",
+}
 BOOKING = {
     **PRICE,
     "payment_method": "cash",
@@ -45,6 +53,7 @@ ENDPOINTS: list[tuple[str, str, Mapping[str, object] | None, frozenset[Role]]] =
     ("GET", "/api/legs", None, ANY),
     ("GET", "/api/notifications", None, ANY),
     ("POST", "/api/shipments/price", PRICE, SHIPPER),
+    ("POST", "/api/shipments/search", SEARCH, SHIPPER),
     ("POST", "/api/shipments", BOOKING, SHIPPER),
     ("GET", "/api/shipments", None, SHIPPER),
     ("GET", f"/api/shipments/{uuid.UUID(int=2)}", None, SHIPPER),

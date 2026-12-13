@@ -27,26 +27,49 @@ it("shows booking with payment options", async () => {
 });
 
 it("quotes and retries a confirmed repeat order with the same key", async () => {
-  const leg = {
-    id: "one",
+  const option = {
     trip_id: "trip",
-    vehicle: "T1",
-    vehicle_kind: "truck",
-    available: true,
-    from_hub: "A",
-    to_hub: "B",
-    departs_at: "2030-01-01T00:00:00Z",
-    arrives_at: "2030-01-01T01:00:00Z",
-    capacity: [{ temp_zone: "ambient" }],
+    origin_hub: "A",
+    destination_hub: "B",
+    first_mile: { mode: "van", stop_code: "S-A" },
+    last_mile: { mode: "hub_pickup" },
+    price: { price_yen: 800, benchmark_yen: 900, saving_yen: 100 },
+    legs: [
+      {
+        kind: "first_mile",
+        from_name: "豊洲",
+        to_name: "新木場",
+        departs_at: "2029-12-31T06:00:00Z",
+        arrives_at: "2029-12-31T07:00:00Z",
+      },
+      {
+        kind: "truck",
+        from_name: "新木場",
+        to_name: "奥多摩",
+        departs_at: "2030-01-01T00:00:00Z",
+        arrives_at: "2030-01-01T01:00:00Z",
+      },
+    ],
   };
+  const hubs = [
+    { code: "A", name: "新木場", kind: "base", served_by: null },
+    { code: "B", name: "奥多摩", kind: "base", served_by: null },
+  ];
+  const searched: unknown[] = [];
+  const sent: unknown[] = [];
   const keys: string[] = [];
   const fares: (string | null)[] = [];
   vi.stubGlobal(
     "fetch",
     vi.fn((path: string, opts?: RequestInit) => {
-      if (path.endsWith("legs")) return Promise.resolve(Response.json([leg]));
+      if (path.endsWith("hubs")) return Promise.resolve(Response.json(hubs));
+      if (path.endsWith("search")) {
+        searched.push(JSON.parse(opts?.body as string));
+        return Promise.resolve(Response.json([option]));
+      }
       if (path.endsWith("price")) return Promise.resolve(Response.json({ price_yen: 800 }));
       if (!opts) return Promise.resolve(Response.json([]));
+      sent.push(JSON.parse(opts.body as string));
       fares.push(new Headers(opts.headers).get("If-Price-Yen"));
       keys.push(new Headers(opts.headers).get("Idempotency-Key") ?? "");
       return Promise.resolve(
@@ -56,7 +79,7 @@ it("quotes and retries a confirmed repeat order with the same key", async () => 
               ref: "KB-71",
               price_yen: 800,
               status: "awaiting_pickup",
-              pickup_at: leg.departs_at,
+              pickup_at: "2030-01-01T00:00:00Z",
             }),
       );
     }),
@@ -77,13 +100,19 @@ it("quotes and retries a confirmed repeat order with the same key", async () => 
     />,
   );
   fireEvent.click(screen.getByRole("button", { name: "Book transport" }));
-  await screen.findByText(/T1 · A/);
+  await screen.findAllByRole("option", { name: "奥多摩" });
+  fireEvent.change(screen.getByLabelText("From"), { target: { value: "A" } });
+  fireEvent.change(screen.getByLabelText("To"), { target: { value: "B" } });
+  fireEvent.change(screen.getByLabelText("Temperature"), { target: { value: "chilled" } });
   for (const [label, value] of [
     ["Goods", "Apples"],
     ["Total weight (kg)", "3"],
     ["Total volume (m³)", "1"],
   ] as const)
     fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  fireEvent.click(screen.getByText("Find routes"));
+  // Every leg is shown with its time, the van's included.
+  expect(await screen.findByRole("radio", { name: /12\/31 15:00.*豊洲/ })).toBeChecked();
   fireEvent.click(screen.getByRole("checkbox"));
   fireEvent.click(screen.getByText("Check price and availability"));
   fireEvent.click(await screen.findByText("Confirm booking"));
@@ -93,6 +122,12 @@ it("quotes and retries a confirmed repeat order with the same key", async () => 
   expect(fares).toEqual(["800", "800"]);
   expect(keys[0]).toBeTruthy();
   expect(keys[1]).toBe(keys[0]);
+  expect(searched).toMatchObject([{ origin: "A", destination: "B", temp_zone: "chilled" }]);
+  expect(sent[0]).toMatchObject({
+    trip_id: "trip",
+    first_mile: option.first_mile,
+    temp_zone: "chilled",
+  });
   fireEvent.click(screen.getByText("← Orders"));
   vi.unstubAllGlobals();
 });

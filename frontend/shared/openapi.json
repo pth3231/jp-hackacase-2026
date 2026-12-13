@@ -394,16 +394,16 @@
         "required": [
           "weight_kg",
           "volume_m3",
-          "trip_id",
-          "origin_hub",
-          "destination_hub",
-          "first_mile",
-          "last_mile",
           "size",
           "quantity",
           "temp_zone",
           "goods",
           "reservation",
+          "trip_id",
+          "origin_hub",
+          "destination_hub",
+          "first_mile",
+          "last_mile",
           "payment_method",
           "description",
           "business_name",
@@ -845,6 +845,40 @@
         "title": "NotificationOut",
         "type": "object"
       },
+      "OptionLeg": {
+        "properties": {
+          "arrives_at": {
+            "format": "date-time",
+            "title": "Arrives At",
+            "type": "string"
+          },
+          "departs_at": {
+            "format": "date-time",
+            "title": "Departs At",
+            "type": "string"
+          },
+          "from_name": {
+            "title": "From Name",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/LegKind"
+          },
+          "to_name": {
+            "title": "To Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "from_name",
+          "to_name",
+          "departs_at",
+          "arrives_at"
+        ],
+        "title": "OptionLeg",
+        "type": "object"
+      },
       "Page": {
         "properties": {
           "items": {
@@ -956,16 +990,16 @@
         "required": [
           "weight_kg",
           "volume_m3",
-          "trip_id",
-          "origin_hub",
-          "destination_hub",
-          "first_mile",
-          "last_mile",
           "size",
           "quantity",
           "temp_zone",
           "goods",
-          "reservation"
+          "reservation",
+          "trip_id",
+          "origin_hub",
+          "destination_hub",
+          "first_mile",
+          "last_mile"
         ],
         "title": "PriceIn",
         "type": "object"
@@ -1136,6 +1170,81 @@
         "title": "RouteGeometryOut",
         "type": "object"
       },
+      "RouteOption": {
+        "description": "One bookable route: the first five fields go back to price and book unchanged.",
+        "properties": {
+          "destination_hub": {
+            "title": "Destination Hub",
+            "type": "string"
+          },
+          "first_mile": {
+            "discriminator": {
+              "mapping": {
+                "self_drop": "#/components/schemas/SelfDrop",
+                "van": "#/components/schemas/Van"
+              },
+              "propertyName": "mode"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SelfDrop"
+              },
+              {
+                "$ref": "#/components/schemas/Van"
+              }
+            ],
+            "title": "First Mile"
+          },
+          "last_mile": {
+            "discriminator": {
+              "mapping": {
+                "hub_pickup": "#/components/schemas/HubPickup",
+                "van": "#/components/schemas/Van"
+              },
+              "propertyName": "mode"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/HubPickup"
+              },
+              {
+                "$ref": "#/components/schemas/Van"
+              }
+            ],
+            "title": "Last Mile"
+          },
+          "legs": {
+            "items": {
+              "$ref": "#/components/schemas/OptionLeg"
+            },
+            "title": "Legs",
+            "type": "array"
+          },
+          "origin_hub": {
+            "title": "Origin Hub",
+            "type": "string"
+          },
+          "price": {
+            "$ref": "#/components/schemas/PriceOut"
+          },
+          "trip_id": {
+            "format": "uuid",
+            "title": "Trip Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "trip_id",
+          "origin_hub",
+          "destination_hub",
+          "first_mile",
+          "last_mile",
+          "price",
+          "legs"
+        ],
+        "title": "RouteOption",
+        "type": "object"
+      },
       "ScanIn": {
         "additionalProperties": false,
         "properties": {
@@ -1209,6 +1318,72 @@
         ],
         "title": "ScanStep",
         "type": "string"
+      },
+      "SearchIn": {
+        "additionalProperties": false,
+        "properties": {
+          "destination": {
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Destination",
+            "type": "string"
+          },
+          "goods": {
+            "$ref": "#/components/schemas/GoodsCategory"
+          },
+          "origin": {
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Origin",
+            "type": "string"
+          },
+          "quantity": {
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Quantity",
+            "type": "integer"
+          },
+          "ready_date": {
+            "format": "date",
+            "title": "Ready Date",
+            "type": "string"
+          },
+          "reservation": {
+            "$ref": "#/components/schemas/Reservation"
+          },
+          "size": {
+            "$ref": "#/components/schemas/SizeClass"
+          },
+          "temp_zone": {
+            "$ref": "#/components/schemas/TempZone"
+          },
+          "volume_m3": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 1000.0,
+            "title": "Volume M3",
+            "type": "number"
+          },
+          "weight_kg": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 100000.0,
+            "title": "Weight Kg",
+            "type": "number"
+          }
+        },
+        "required": [
+          "weight_kg",
+          "volume_m3",
+          "size",
+          "quantity",
+          "temp_zone",
+          "goods",
+          "reservation",
+          "origin",
+          "destination",
+          "ready_date"
+        ],
+        "title": "SearchIn",
+        "type": "object"
       },
       "SelfDrop": {
         "additionalProperties": false,
@@ -3590,6 +3765,74 @@
           }
         ],
         "summary": "Price Shipment",
+        "tags": [
+          "shipments"
+        ]
+      }
+    },
+    "/api/shipments/search": {
+      "post": {
+        "operationId": "search_routes_api_shipments_search_post",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "kaeribin_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kaeribin Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RouteOption"
+                  },
+                  "title": "Response Search Routes Api Shipments Search Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Search Routes",
         "tags": [
           "shipments"
         ]

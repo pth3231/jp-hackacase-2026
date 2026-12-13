@@ -454,6 +454,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/shipments/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Search Routes */
+        post: operations["search_routes_api_shipments_search_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/shipments/{shipment_id}": {
         parameters: {
             query?: never;
@@ -836,6 +853,24 @@ export interface components {
             /** Shipment Id */
             shipment_id: string | null;
         };
+        /** OptionLeg */
+        OptionLeg: {
+            /**
+             * Arrives At
+             * Format: date-time
+             */
+            arrives_at: string;
+            /**
+             * Departs At
+             * Format: date-time
+             */
+            departs_at: string;
+            /** From Name */
+            from_name: string;
+            kind: components["schemas"]["LegKind"];
+            /** To Name */
+            to_name: string;
+        };
         /** Page */
         Page: {
             /** Items */
@@ -938,6 +973,28 @@ export interface components {
             /** Encoded Polyline */
             encoded_polyline: string;
         };
+        /**
+         * RouteOption
+         * @description One bookable route: the first five fields go back to price and book unchanged.
+         */
+        RouteOption: {
+            /** Destination Hub */
+            destination_hub: string;
+            /** First Mile */
+            first_mile: components["schemas"]["SelfDrop"] | components["schemas"]["Van"];
+            /** Last Mile */
+            last_mile: components["schemas"]["HubPickup"] | components["schemas"]["Van"];
+            /** Legs */
+            legs: components["schemas"]["OptionLeg"][];
+            /** Origin Hub */
+            origin_hub: string;
+            price: components["schemas"]["PriceOut"];
+            /**
+             * Trip Id
+             * Format: uuid
+             */
+            trip_id: string;
+        };
         /** ScanIn */
         ScanIn: {
             location?: components["schemas"]["Location"] | null;
@@ -964,6 +1021,28 @@ export interface components {
          * @enum {string}
          */
         ScanStep: "pickup" | "hub_in" | "hub_out" | "delivery";
+        /** SearchIn */
+        SearchIn: {
+            /** Destination */
+            destination: string;
+            goods: components["schemas"]["GoodsCategory"];
+            /** Origin */
+            origin: string;
+            /** Quantity */
+            quantity: number;
+            /**
+             * Ready Date
+             * Format: date
+             */
+            ready_date: string;
+            reservation: components["schemas"]["Reservation"];
+            size: components["schemas"]["SizeClass"];
+            temp_zone: components["schemas"]["TempZone"];
+            /** Volume M3 */
+            volume_m3: number;
+            /** Weight Kg */
+            weight_kg: number;
+        };
         /** SelfDrop */
         SelfDrop: {
             /**
@@ -2137,6 +2216,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PriceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_routes_api_shipments_search_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                kaeribin_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SearchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RouteOption"][];
                 };
             };
             /** @description Validation Error */
