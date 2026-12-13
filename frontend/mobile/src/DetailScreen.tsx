@@ -33,7 +33,10 @@ export function DetailScreen({
   };
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top + size.topbar }]}>
+    <View
+      pointerEvents="box-none"
+      style={[styles.screen, { paddingTop: insets.top + size.topbar }]}
+    >
       <TopBar
         title={order.ref}
         leading={
@@ -42,7 +45,7 @@ export function DetailScreen({
           </IconButton>
         }
       />
-      <View style={styles.bottom}>
+      <View pointerEvents="box-none" style={styles.bottom}>
         <Card>
           <View style={styles.head}>
             <Avatar name={order.to} large />
@@ -84,7 +87,7 @@ export function DetailScreen({
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: color.canvas, justifyContent: "flex-end" },
+  screen: { ...StyleSheet.absoluteFill, justifyContent: "flex-end" },
   bottom: { gap: space.md, paddingHorizontal: space.md, paddingBottom: space.md },
   head: { flexDirection: "row", alignItems: "center", gap: space.md, marginBottom: space.lg },
   headText: { flex: 1, minWidth: 0 },

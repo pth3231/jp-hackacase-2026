@@ -65,11 +65,13 @@ export function RouteMapScreen({
   session,
   orders,
   onOpen,
+  covered,
 }: {
   apiUrl: string;
   session: Session;
   orders: Order[];
   onOpen: (order: Order) => void;
+  covered: boolean; // an open order hides the header and panel, not the map
 }) {
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
@@ -189,7 +191,10 @@ export function RouteMapScreen({
         onSelectStop={selectStop}
         mapPaddingBottom={mapPaddingBottom}
       />
-      <View pointerEvents="box-none" style={[styles.mapHeader, { top: insets.top + space.md }]}>
+      <View
+        pointerEvents="box-none"
+        style={[styles.mapHeader, { top: insets.top + space.md }, covered && styles.hidden]}
+      >
         <View style={styles.routeBadge}>
           <View style={styles.routeBadgeIcon}>
             <Route size={20} strokeWidth={2} color={color["primary-text"]} />
@@ -215,7 +220,7 @@ export function RouteMapScreen({
       </View>
 
       <Animated.View
-        style={[styles.sheet, { transform: [{ translateY }] }]}
+        style={[styles.sheet, { transform: [{ translateY }] }, covered && styles.hidden]}
         testID="route-orders-sheet"
       >
         {/* Not a Pressable: it would replace the drag handlers with its own. */}
@@ -351,6 +356,7 @@ const styles = StyleSheet.create({
   errorNotice: { alignItems: "flex-start", borderWidth: 1, borderColor: color["danger-soft"] },
   noticeText: { color: color["primary-text"] },
   errorText: { color: color["danger-text"] },
+  hidden: { display: "none" },
   sheet: {
     position: "absolute",
     top: 0,
