@@ -273,6 +273,22 @@ describe("signed in (same shell as the web app)", () => {
     expect(screen.getByText(/4 shown/)).toBeTruthy();
   });
 
+  test("opening an order lays it over the map, which stays put", async () => {
+    await signedIn();
+    const padding = () => screen.getByTestId("route-map").props["mapPadding"] as unknown;
+    const before = padding();
+
+    await fireEvent.press(screen.getByRole("button", { name: /KB-2041/ }));
+
+    expect(screen.getByRole("header", { name: "KB-2041" })).toBeTruthy();
+    expect(padding()).toEqual(before);
+    expect(screen.queryByTestId("route-orders-sheet")).toBeNull();
+    await press("button", "Back to orders");
+    expect(screen.getByTestId("route-orders-sheet")).toBeTruthy();
+    const routeCalls = fetchMock.mock.calls.filter(([url]) => String(url).includes("/maps/"));
+    expect(routeCalls).toHaveLength(1);
+  });
+
   test("Orders owns the Google road map and uses only a draggable order panel", async () => {
     await signedIn();
     expect(screen.getByText("Orders map")).toBeTruthy();

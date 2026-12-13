@@ -50,20 +50,30 @@ export function HomeScreen({
   const { toast, show } = useToast();
 
   const body = (() => {
-    if (tab === "orders" && open)
-      return (
-        <DetailScreen
-          order={open}
-          onBack={() => {
-            setOpen(null);
-          }}
-          onDone={(m) => {
-            show(m, "success");
-          }}
-        />
-      );
     if (tab === "orders")
-      return <RouteMapScreen apiUrl={apiUrl} session={session} orders={orders} onOpen={setOpen} />;
+      return (
+        // The map stays mounted under the open order, so it does not reload or move.
+        <View style={styles.fill}>
+          <RouteMapScreen
+            apiUrl={apiUrl}
+            session={session}
+            orders={orders}
+            onOpen={setOpen}
+            covered={open !== null}
+          />
+          {open && (
+            <DetailScreen
+              order={open}
+              onBack={() => {
+                setOpen(null);
+              }}
+              onDone={(m) => {
+                show(m, "success");
+              }}
+            />
+          )}
+        </View>
+      );
     if (tab === "route") return <RouteManagementScreen />;
     if (tab === "profile") return <Profile session={session} onSignOut={onSignOut} />;
     return (
