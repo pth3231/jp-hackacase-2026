@@ -1,7 +1,7 @@
 # One-day demo plan
 
 Purpose: what to build, in what order, to finish the demo in one day.
-Status: draft · Last updated: 2026-12-13 · Related: [product decisions](../context/product-decisions.md), [seed data](../data/seed-data.md), [step catalogue](../prompts/), [CONVENTION.md](../../CONVENTION.md)
+Status: draft · Last updated: 2026-12-13 (cuts approved) · Related: [product decisions](../context/product-decisions.md), [seed data](../data/seed-data.md), [step catalogue](../prompts/), [CONVENTION.md](../../CONVENTION.md)
 
 This is not the roadmap. `roadmap.md` and the step specs from prompt 03 are still to be written; `S..` IDs below point to that catalogue.
 
@@ -40,6 +40,11 @@ flowchart LR
 | Shipper app | Runs in a normal browser with email and password |
 | Recipient | One demo phone (`LINE_DEMO_USER_ID`), a friend of the Official Account |
 | Voice messages | Stretch goal, after the demo path works |
+| First and last mile vans | **In.** Shipper picks a named van stop; no home addresses yet |
+| Price | Fixed, by the pricing formula; no quote expiry |
+| Sign-in | Email and password; LINE sign-in decided later |
+| Scanning | Needs a network connection |
+| Goods | Hazardous goods and chemicals rejected; guaranteed space only for medicine, food, essentials |
 
 ## Lanes
 
@@ -59,24 +64,24 @@ Each task: one issue, one branch, failing test first. Hours are budgets for a 10
 | 0a | C | Check #24 against its acceptance criteria; add the missing role tests | Map work is confirmed, not only merged | By hand and `uv run pytest` |
 | 0b | C | Run the driver app on the demo phone, Maps keys set, backend over LAN | Sign-in and map work on the device | By hand |
 | 0c | All | A writes response schemas and stub endpoints | B, C, D build against real types | `make contract`, typecheck |
-| 0d | All | Approve the cuts below | Scope is fixed | Team yes |
+| 0d | All | Approve the cuts below | **Done** | |
 
 ## Hour 1–5: book a shipment
 
 | # | Lane | Step | What and how | Expected result | Verify |
 |---|---|---|---|---|---|
-| 1 | A | S01, S02, S05 | Tables: hubs, vehicles, trips, legs, shipments, transitions, scan events, notifications. Seed T1 and T2 both directions, driver and vehicle assigned | `GET /api/legs` shows remaining capacity | Migration up and down tests |
-| 2 | A | S09 | `POST /api/shipments`: lock legs with `SELECT … FOR UPDATE`, check zone and capacity, fixed price by size class | No overbooking | Two concurrent bookings for the last slot: one success, one 409 |
+| 1 | A | S01, S02, S05 | Tables: hubs, vehicles, trips, legs, shipments, shipment legs, transitions, scan events, notifications. Seed T1 and T2 both directions and their van loops and stops, driver and vehicle assigned | `GET /api/legs` shows remaining capacity | Migration up and down tests |
+| 2 | A | S09 | `POST /api/shipments`: lock legs with `SELECT … FOR UPDATE`, check zone and capacity on truck and van legs, goods rules, fixed price | No overbooking | Two concurrent bookings for the last slot: one success, one 409 |
 | 3 | A | S10 | Allowed-transition table; log actor, time, location; booking ends at `awaiting_pickup` | Only listed moves happen | Allowed and forbidden transition tests |
 | 4 | B | S17 | Legs list → form → price and saving → confirm; replace demo data | Browser booking is in the database | Component tests, then by hand |
-| 5 | C | S20 | `GET /api/driver/shipments` feeds home and detail | New booking shows on the phone | API role tests, then by hand |
+| 5 | C | S20 | `GET /api/driver/shipments` feeds home and detail, truck or van mode | New booking shows on the phone | API role tests, then by hand |
 | 6 | D | S16, S23 | `/api/admin/legs`, `/api/admin/shipments`: fill rate, empty-leg km, timeline | Booking raises that leg's fill rate | API test |
 
 ## Hour 5–8: scan, deliver, notify
 
 | # | Lane | Step | What and how | Expected result | Verify |
 |---|---|---|---|---|---|
-| 7 | A | S11 | Signed token with its own secret; `POST /api/scans` checks signature, window, driver, vehicle, state, replay; log rejections | `picked_up` → `in_transit` → `delivered` | Expired, tampered, replayed, wrong driver, wrong vehicle, wrong state tests |
+| 7 | A | S11 | Signed token with its own secret; `POST /api/scans` checks signature, window, driver, vehicle, state, replay; log rejections | Pickup, hub in, hub out, delivery move the shipment to `delivered` | Expired, tampered, replayed, wrong driver, wrong vehicle, wrong state tests |
 | 8 | B | S18 | Show QR (small QR library), poll status and timeline | Screen updates after a scan | Component tests |
 | 9 | C | S21 | Connect `ScanScreen` to detail; give the camera an explicit size | Phone scans the QR on the laptop | By hand |
 | 10 | A | S13 | Save each notification, then push to LINE. Mock unless `LINE_CHANNEL_ACCESS_TOKEN` is set. A failed push never fails the booking or scan | Phone gets booked, picked up, delivered | Tests with the LINE API mocked, then one real push |
@@ -96,16 +101,16 @@ Each task: one issue, one branch, failing test first. Hours are budgets for a 10
 
 **Checkpoints:** API types by hour 1, booking end to end by hour 5, scanning by hour 7. If booking slips past hour 5, drop tasks 10 and 11.
 
-## Cuts (need team approval)
+## Cuts (approved)
 
 | Cut | Demo does instead |
 |---|---|
-| First and last mile vans | Hub to hub; no home addresses stored |
+| Door addresses for vans | Named van stops |
 | Ranking and expiring quotes | Plain list, fixed price, saving |
 | Standing reservations, bumping, credits, anchor share | Describe as roadmap |
 | Offline scan queue, PDF label, photo proof, push to driver | Time and location as proof |
-| LIFF, LINE Login, admin MFA | Email and password |
-| Hazardous and chemical goods | Not accepted |
+| LIFF, LINE Login (deferred), admin MFA | Email and password |
+| Hazardous and chemical goods | Rejected, by the shipper's declaration |
 
 ## Stretch: voice messages (only after task 10 works)
 
@@ -139,5 +144,5 @@ Do not store or log audio or transcripts.
 | AIAND request format, models, audio formats | **Open:** need one example per model |
 | AIAND receives personal data | **Open:** check its data terms (APPI) |
 | LINE message quota, audio download endpoint | **Assumption**, not checked against current docs |
-| #24 map uses a Kanazawa route; seed is Tokyo and western Tama | **Open:** change it if the map is in the demo |
+| Van legs add work to tasks 1, 2, 5 and 7 | **Open:** hour budgets not revised |
 | `LINE_DEMO_USER_ID` | **Assumption:** new name, not in product decisions |

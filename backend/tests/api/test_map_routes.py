@@ -90,3 +90,16 @@ async def test_route_geometry_does_not_fall_back_when_google_fails(
 
     assert response.status_code == 502
     assert response.json() == {"detail": "Google Routes could not calculate this route."}
+
+
+@pytest.mark.parametrize("role", [None, *Role])
+async def test_route_geometry_needs_any_signed_in_role(
+    env: Env, monkeypatch: pytest.MonkeyPatch, role: Role | None
+) -> None:
+    # No key, so an allowed caller stops at 503 and nothing is sent to Google.
+    monkeypatch.setattr(settings, "google_routes_api_key", SecretStr(""))
+    headers = {} if role is None else bearer((await env.make_user(role))[1])
+
+    response = await env.client.get("/api/maps/routes/okutama-demo", headers=headers)
+
+    assert response.status_code == (401 if role is None else 503)
